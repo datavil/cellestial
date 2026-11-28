@@ -31,7 +31,7 @@ classifiers = [
 ]
 dependencies = [
     "anndata>=0.10.8,<1.0",
-    "ggrust>=0.8.1,<1.0",
+    "ggrust>=1.0.0,<2.0",
     "numpy>=1.26,<3",
     "pandas>=2.2.3,<3; python_version < '3.12'",
     "pandas>=2.2.3,<4; python_version >= '3.12'",
