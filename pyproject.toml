@@ -1,6 +1,6 @@
 [project]
 name = "cellestial"
-version = "1.0.0"
+version = "1.0.1"
 description = "Interactive single-cell and spatial omics visualization library"
 authors = [
     { name = "Zaf4", email = "zafermolbio@gmail.com" },
