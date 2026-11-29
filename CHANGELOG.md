@@ -7,6 +7,19 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Dependencies
+- ggrust is raised to 1.x (`ggrust>=1.0.0,<2.0`). Grids built with `gggrid` or
+  `layout` now reject a member that is not a plot, a grid or `None` when the
+  grid is built, with a `ValueError` naming the position (it used to raise an
+  `AttributeError` only when the grid was rendered).
+
+### Fixed
+- Legend titles in the distribution plot themes are bold again. ggrust 1.x
+  reads font faces case-sensitively and ignored `"Bold"`, so the titles
+  rendered plain with a warning.
+
 ## [1.0.0] - 2026-11-25
 
 ### Breaking
