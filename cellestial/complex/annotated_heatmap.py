@@ -116,8 +116,8 @@ def _as_layers(layers: FeatureSpec | Sequence[FeatureSpec] | None) -> list[Featu
     if layers is None:
         return []
     if isinstance(layers, (list, tuple)):
-        return list(layers)  # ty:ignore[invalid-return-type]
-    return [layers]  # ty:ignore[invalid-return-type]
+        return list(layers)
+    return [layers]  # ty:ignore[invalid-explicit-return]
 
 
 def _apply_layers(plot: PlotSpec, layers: Sequence[FeatureSpec]) -> PlotSpec:

@@ -5,14 +5,14 @@
 [![codecov](https://codecov.io/gh/datavil/cellestial/branch/master/graph/badge.svg)](https://codecov.io/gh/datavil/cellestial)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-ff0000)](https://opensource.org/licenses/Apache-2.0)
 [![Powered by Polars](https://img.shields.io/badge/Powered%20by-Polars-377eb8?logo=polars&logoColor=white)](https://www.pola.rs/)
-[![Graphics: Lets-Plot](https://img.shields.io/badge/Graphics-Lets--Plot-FF00CC?logo=jetbrains&logoColor=white)](https://lets-plot.org/)
+[![Graphics: ggrust](https://img.shields.io/badge/Graphics-ggrust-FF00CC?logo=rust&logoColor=white)](https://ggrust.datavil.org/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21710311.svg)](https://doi.org/10.5281/zenodo.21710311)
 
 <img align="left" src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/cellestial.anim.svg" alt="Cellestial Logo" width="280">
 
 The __Grammar of Graphics__ for single-cell omics.
 
-__Cellestial__ is an interactive and a highly customizable _Single-Cell_ & _Spatial_ omics data visualization library. Built on top [Lets-Plot](https://lets-plot.org/), it offers a ggplot-like layered and modular approach offering __high customizability__ and __publication-ready figures__.
+__Cellestial__ is an interactive and a highly customizable _Single-Cell_ & _Spatial_ omics data visualization library. Built on top of [ggrust](https://ggrust.datavil.org/) (a Rust implementation of ggplot2), it offers a ggplot-like layered and modular approach offering __high customizability__ and __publication-ready figures__.
 
 Cellestial is highly integrated with scverse's [AnnData](https://github.com/scverse/anndata) with room for integration with any upcoming single-cell omics data type in the Python single-cell omics ecosystem.
 

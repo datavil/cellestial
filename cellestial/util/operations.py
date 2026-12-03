@@ -44,9 +44,7 @@ def _normalize_widths(
     widths = cast(
         "list[float] | list[Sequence[float]]",
         [
-            row_widths.tolist()  # ty:ignore[no-matching-overload]
-            if isinstance(row_widths, np.ndarray)
-            else row_widths
+            row_widths.tolist() if isinstance(row_widths, np.ndarray) else row_widths
             for row_widths in cast("Sequence[object]", widths)
         ],
     )
