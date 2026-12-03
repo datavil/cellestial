@@ -251,7 +251,7 @@ class _Container:
         positions = self._data.var_names.get_indexer_for(list(keys))
         matrix = self._data.X[:, positions]  # ty: ignore[not-subscriptable]
         if issparse(matrix):
-            matrix = matrix.toarray()  # ty:ignore[unresolved-attribute]
+            matrix = matrix.toarray()  # ty:ignore[missing-union-attribute]
         else:
             matrix = np.asarray(matrix)
 
@@ -271,8 +271,9 @@ class _MuDataContainer(_Container):
 
     __slots__ = ()
 
-    # Narrows the base declaration so `.mod` / `.obsmap` resolve.
-    _data: MuData
+    # Narrows the base declaration so `.mod` / `.obsmap` resolve. Safe: `_data`
+    # is only assigned in `__init__`, which this subclass receives a MuData for.
+    _data: MuData  # ty: ignore[incompatible-mutable-override]
 
     def modality_names(self) -> list[str]:
         return list(self._data.mod)
@@ -322,6 +323,7 @@ class _MuDataContainer(_Container):
             return column.removeprefix(prefix)
         if (
             column in self._data.obs.columns
+            and modality is not None
             and modality in self._data.mod
             and column in self._data.mod[modality].obs.columns
         ):
@@ -472,7 +474,7 @@ class _MuDataContainer(_Container):
         self._require_matrix(part, [name], f"modality `{modality}`")
         matrix = part.X[:, part.var_names.get_indexer_for([name])]  # ty: ignore[not-subscriptable]
         if issparse(matrix):
-            matrix = matrix.toarray()  # ty:ignore[unresolved-attribute]
+            matrix = matrix.toarray()  # ty:ignore[missing-union-attribute]
         values = np.asarray(matrix).reshape(-1)
 
         # `obsmap` holds 1-based positions into the modality, 0 meaning the

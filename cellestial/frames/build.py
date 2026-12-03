@@ -231,7 +231,7 @@ def _anndata_observations_frame(
 
             embedding = partm[X]
             if issparse(embedding):
-                embedding = embedding[:, :column_count].toarray()  # ty:ignore[unresolved-attribute]
+                embedding = embedding[:, :column_count].toarray()  # ty:ignore[missing-attribute]
             for column_index in range(column_count):
                 columns.append(
                     pl.Series(f"{X.upper()}{column_index + 1}", embedding[:, column_index])
@@ -351,7 +351,7 @@ def _anndata_variables_frame(
 
             embedding = partm[X]
             if issparse(embedding):
-                embedding = embedding[:, :column_count].toarray()  # ty:ignore[unresolved-attribute]
+                embedding = embedding[:, :column_count].toarray()  # ty:ignore[missing-attribute]
             for column_index in range(column_count):
                 columns.append(
                     pl.Series(f"{X.upper()}{column_index + 1}", embedding[:, column_index])
