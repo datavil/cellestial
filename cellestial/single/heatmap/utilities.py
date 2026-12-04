@@ -808,6 +808,19 @@ def _compute_violin_polygons(
     # Deterministic subsample per (variable, group) before KDE.
     rng = np.random.default_rng(0) if kde_max_samples is not None else None
 
+    # Split once into (variable, group) cells instead of filtering per cell;
+    # `maintain_order` keeps row order, so subsampling picks the same values.
+    group_column = "_violin_group"
+    cell_frames = (
+        frame.select(
+            pl.col(variable_column),
+            pl.col(group_by).cast(pl.String).alias(group_column),
+            pl.col(value_column),
+        )
+        .drop_nulls(value_column)
+        .partition_by([variable_column, group_column], as_dict=True, maintain_order=True)
+    )
+
     for x_index, var_key in enumerate(x_keys):
         if var_key not in var_range:
             continue
@@ -816,17 +829,13 @@ def _compute_violin_polygons(
             continue
         value_span = var_max - var_min
 
-        var_frame = frame.filter(pl.col(variable_column) == var_key)
         kde_results: dict[str, tuple[int, np.ndarray, np.ndarray, int, float]] = {}
 
         for y_index, group_key in enumerate(y_order_groups):
-            group_values = (
-                var_frame.filter(pl.col(group_by).cast(pl.String) == group_key)[value_column]
-                .drop_nulls()
-                .to_numpy()
-            )
-            if len(group_values) == 0:
+            cell_frame = cell_frames.get((var_key, group_key))
+            if cell_frame is None:
                 continue
+            group_values = cell_frame[value_column].to_numpy()
             aggregated_value = (
                 float(np.median(group_values))
                 if aggregate == "median"

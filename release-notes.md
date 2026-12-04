@@ -1,17 +1,16 @@
-# Cellestial 1.0.1
+# Cellestial 1.0.2
 
-A maintenance release that moves cellestial onto ggrust 1.x. No API changes.
-
-## Dependencies
-
-- ggrust is raised to 1.x (`ggrust>=1.0.0,<2.0`). Grids built with `gggrid` or
-  `layout` now reject a member that is not a plot, a grid or `None` when the
-  grid is built, with a `ValueError` naming the position (it used to raise an
-  `AttributeError` only when the grid was rendered).
+A maintenance release with a heatmap layout fix. No API changes.
 
 ## Fixed
 
-- Legend titles in the distribution plot themes are bold again (ggrust 1.x
-  reads font faces case-sensitively).
+- `heatmap` with `dendrogram=True` draws the tree right against the last
+  column. The x axis used to be padded on both sides, which left an empty strip
+  between the heatmap and the dendrogram.
+
+## Changed
+
+- `stacked_violin` builds its violins faster on many groups and keys. Output
+  is identical.
 
 See `CHANGELOG.md` for details.

@@ -7,6 +7,19 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [1.0.2] - 2026-12-04
+
+### Fixed
+- `heatmap` pads the x axis on the left only. The padding on the right left an
+  empty strip after the last column, so the dendrogram floated away from the
+  heatmap and the x-axis line ran past it. Aggregated heatmaps are one pad
+  narrower; cells keep their size.
+
+### Changed
+- `stacked_violin` builds its violins faster on many groups and keys (each
+  violin cell is split out once instead of filtered per cell). Output is
+  identical.
+
 ## [1.0.1] - 2026-11-29
 
 ### Dependencies

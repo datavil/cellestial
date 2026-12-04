@@ -57,7 +57,7 @@ if TYPE_CHECKING:
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 _COLOR_BAR_LEGEND_SIZE = (70, 250)  # pixels (width, height)
-_X_EXPAND = 0.05  # x axis padding on each side, as a fraction of the data range
+_X_EXPAND = 0.05  # x axis padding on the left, as a fraction of the data range
 
 
 def heatmap(
@@ -490,9 +490,6 @@ def heatmap(
     )
     htmp = ggplot(frame) + geom_layer + _THEME_HEATMAP
 
-    # X scale: variable labels
-    htmp += scale_x_continuous(breaks=list(range(n_x)), labels=x_keys, expand=[_X_EXPAND, 0])
-
     # Compute the edges of the data.
     data_bottom = -0.5
     data_top = n_y - 0.5
@@ -555,6 +552,20 @@ def heatmap(
             size=group_bars_size,
         )
 
+    # X scale: variable labels. Padded on the left only, so the last column meets
+    # whatever sits right of the panel (dendrogram, legend).
+    x_data_min = -0.5
+    if not aggregate and group_bars:
+        x_data_min = float(group_bar_frame["x"][0])
+    x_max_limit = n_x - 0.5
+    x_min_limit = x_data_min - _X_EXPAND * (x_max_limit - x_data_min)
+    htmp += scale_x_continuous(
+        breaks=list(range(n_x)),
+        labels=x_keys,
+        limits=[x_min_limit, x_max_limit],
+        expand=[0, 0],
+    )
+
     # GROUP separator lines (horizontal, within heatmap)
     if group_lines and len(y_order_groups) > 1:
         lines_frame = _get_group_lines_frame(
@@ -573,7 +584,6 @@ def heatmap(
         )
 
     # DENDROGRAM (right side, along y-axis), drawn with the y tick line
-    x_max_limit = n_x - 0.5
     if dendrogram:
         htmp += _dendrogram_line_theme(color=dendrogram_color, size=dendrogram_size)
 
@@ -596,7 +606,7 @@ def heatmap(
         legend_width, legend_height = _COLOR_BAR_LEGEND_SIZE
         htmp = _fixed_cell_layout(
             htmp,
-            x_span=(x_max_limit + 0.5) * (1 + 2 * _X_EXPAND),
+            x_span=x_max_limit - x_min_limit,
             y_span=y_max_limit - data_bottom,
             y_limits=[data_bottom, y_max_limit],
             x_labels=x_keys,
