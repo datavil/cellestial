@@ -748,7 +748,7 @@ def test_fixed_cells_are_cell_size_wide(adata, markers, request, function, dendr
     plot = getattr(cl, function)(adata, keys=markers, group_by=group_by, dendrogram=dendrogram)
     panel = _panel_size(plot)
     assert panel is not None
-    x_span = len(markers) * (1 + 2 * _X_EXPAND if function == "matrixplot" else 1)
+    x_span = len(markers) * (1 + _X_EXPAND if function == "matrixplot" else 1)
     assert panel[0] / x_span == pytest.approx(_CELL_SIZE, abs=0.1)
     y_span = adata.obs[group_by].nunique() * (1.5 if function == "stacked_violin" else 1)
     assert panel[1] / y_span == pytest.approx(_CELL_SIZE, abs=0.1)

@@ -373,3 +373,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `bone_marrow` (renamed from `pbmc3k`, docstring and download URL) | Claude Opus 5.5 |  |
 | `pbmc3k` (new: real 10x PBMC 3k, `scripts/build_pbmc3k.py`) | Claude Opus 5.5 |  |
 | `_compute_violin_polygons` (one `partition_by` into (variable, group) cells instead of a filter per cell; output identical) | Claude Opus 5.5 |  |
+| `heatmap` (x axis padded on the left only, so the dendrogram meets the last column; fixed-cell `x_span` follows) | Claude Opus 5.5 |  |
