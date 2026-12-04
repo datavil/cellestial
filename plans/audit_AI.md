@@ -372,3 +372,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `dotplot`, `stacked_violin` (`rectangle=False` axis lines after the theme preset) | Claude Opus 5.5 |  |
 | `bone_marrow` (renamed from `pbmc3k`, docstring and download URL) | Claude Opus 5.5 |  |
 | `pbmc3k` (new: real 10x PBMC 3k, `scripts/build_pbmc3k.py`) | Claude Opus 5.5 |  |
+| `_compute_violin_polygons` (one `partition_by` into (variable, group) cells instead of a filter per cell; output identical) | Claude Opus 5.5 |  |
