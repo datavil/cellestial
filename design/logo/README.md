@@ -45,9 +45,16 @@ Scripts, in order: `make.py`, `refine.py`, `regular.py`, `packed.py`, `even.py`,
 | Role | Light | Dark |
 | --- | --- | --- |
 | ink | `#1c1b19` | `#f7f5f0` |
-| blue | `#2485f1` | `#3e95fe` |
-| orange | `#e4572e` | `#f26b43` |
+| blue | `#0161bd` | `#047df1` |
+| orange | `#ef6505` | `#ff772f` |
 | background used on sheets | `#f7f5f0` | `#161513` |
+
+Palette update (December 2026): orange and blue moved to the "p4 vivid cobalt" pair. The
+old pair (`#e4572e` / `#2485f1` light, `#f26b43` / `#3e95fe` dark) had identical luminance
+and hues 142 degrees apart in OKLCH, so neither color led. p4 keeps orange near hue 45 at
+full chroma and makes blue clearly darker (OKLCH lightness 0.67 vs 0.50 on light pages).
+The colors were swapped by hex code and the PNGs recolored pixel by pixel; the study is in
+datavil.github.io `design/palette/`.
 
 Wordmarks are custom monoline strokes (width 11, x-height 40..90, ascender 16), so no
 font is needed. Every final SVG ships as auto (follows the system theme), `-light` and `-dark`.
