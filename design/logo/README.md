@@ -5,7 +5,8 @@
 A C built from cells (`u2-full-halved`, kept as `final/source-mark.svg`). The wordmark
 lockup uses the mark as the initial letter (`cellestial-logo-initial`). A full-word
 lockup (`cellestial-logo`) exists but was not chosen: it reads as "Ccellestial".
-The favicon is a separate nine-dot cut.
+The favicon is the full mark with every dot grown by 0.9 units, so all 75 dots survive at
+16px (until December 2026 it was a separate nine-dot cut, which read as a different logo).
 
 Recipe: 270 degree C of nearly constant thickness (27); main dot radii are quantiles of
 a normal distribution (mean 4.5, sd 1.35, capped at 6.4); large dots are kept inside
@@ -45,12 +46,23 @@ Scripts, in order: `make.py`, `refine.py`, `regular.py`, `packed.py`, `even.py`,
 | Role | Light | Dark |
 | --- | --- | --- |
 | ink | `#1c1b19` | `#f7f5f0` |
-| blue | `#2485f1` | `#3e95fe` |
-| orange | `#e4572e` | `#f26b43` |
+| blue | `#0161bd` | `#047df1` |
+| orange | `#ef6505` | `#ff772f` |
 | background used on sheets | `#f7f5f0` | `#161513` |
 
-Wordmarks are custom monoline strokes (width 11, x-height 40..90, ascender 16), so no
-font is needed. Every final SVG ships as auto (follows the system theme), `-light` and `-dark`.
+Palette update (December 2026): orange and blue moved to the "p4 vivid cobalt" pair. The
+old pair (`#e4572e` / `#2485f1` light, `#f26b43` / `#3e95fe` dark) had identical luminance
+and hues 142 degrees apart in OKLCH, so neither color led. p4 keeps orange near hue 45 at
+full chroma and makes blue clearly darker (OKLCH lightness 0.67 vs 0.50 on light pages).
+The colors were swapped by hex code and the PNGs recolored pixel by pixel; the study is in
+datavil.github.io `design/palette/`.
+
+Wordmarks are Space Grotesk, weight 600, tracking -0.03em, the datavil.org wordmark
+setting (until December 2026 they were custom monoline strokes). `final/bake.py` turns the
+word into one path on the old grid (baseline y=90, x-height 40..90) and writes
+`final/wordmark-*.svgfrag`, so no font is needed to view or rebuild the logos; rerun it
+(`python -I bake.py SpaceGrotesk.ttf 600 <word>`, Space Grotesk is under the SIL OFL 1.1)
+only to change the word. Every final SVG ships as auto (follows the system theme), `-light` and `-dark`.
 
 ## Regenerating
 
