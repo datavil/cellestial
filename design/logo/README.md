@@ -56,8 +56,12 @@ full chroma and makes blue clearly darker (OKLCH lightness 0.67 vs 0.50 on light
 The colors were swapped by hex code and the PNGs recolored pixel by pixel; the study is in
 datavil.github.io `design/palette/`.
 
-Wordmarks are custom monoline strokes (width 11, x-height 40..90, ascender 16), so no
-font is needed. Every final SVG ships as auto (follows the system theme), `-light` and `-dark`.
+Wordmarks are Space Grotesk, weight 600, tracking -0.03em, the datavil.org wordmark
+setting (until December 2026 they were custom monoline strokes). `final/bake.py` turns the
+word into one path on the old grid (baseline y=90, x-height 40..90) and writes
+`final/wordmark-*.svgfrag`, so no font is needed to view or rebuild the logos; rerun it
+(`python -I bake.py SpaceGrotesk.ttf 600 <word>`, Space Grotesk is under the SIL OFL 1.1)
+only to change the word. Every final SVG ships as auto (follows the system theme), `-light` and `-dark`.
 
 ## Regenerating
 
