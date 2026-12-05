@@ -5,7 +5,8 @@
 A C built from cells (`u2-full-halved`, kept as `final/source-mark.svg`). The wordmark
 lockup uses the mark as the initial letter (`cellestial-logo-initial`). A full-word
 lockup (`cellestial-logo`) exists but was not chosen: it reads as "Ccellestial".
-The favicon is a separate nine-dot cut.
+The favicon is the full mark with every dot grown by 0.9 units, so all 75 dots survive at
+16px (until December 2026 it was a separate nine-dot cut, which read as a different logo).
 
 Recipe: 270 degree C of nearly constant thickness (27); main dot radii are quantiles of
 a normal distribution (mean 4.5, sd 1.35, capped at 6.4); large dots are kept inside

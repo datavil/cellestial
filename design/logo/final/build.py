@@ -1,4 +1,4 @@
-import math, re
+import re
 from pathlib import Path
 STYLE = ("<style>.ink{fill:#1c1b19}.line{stroke:#1c1b19}.py{fill:#0161bd}.accent{fill:#ef6505}"
          "@media (prefers-color-scheme: dark){.ink{fill:#f7f5f0}.line{stroke:#f7f5f0}"
@@ -16,13 +16,8 @@ def bounds(circles, pad=1):
     side = max(right - left, bottom - top)
     return f"{(left + right - side) / 2:.1f} {(top + bottom - side) / 2:.1f} {side:.1f} {side:.1f}"
 
-def polar(radius, angle):
-    return 60 + radius * math.cos(math.radians(angle)), 60 + radius * math.sin(math.radians(angle))
-
-# favicon: nine large cells and a few companions, legible at 16px
-favicon = [(*polar(41, a), r, c) for a, r, c in (
-    (-48, 11, "accent"), (-82, 13, "accent"), (-119, 12, "accent"), (-155, 13, "py"), (168, 14, "py"),
-    (131, 12.5, "py"), (96, 13, "ink"), (63, 12, "ink"), (36, 9, "ink"))]
+# favicon: the full mark with every dot grown by 0.9, so all 75 dots survive at 16px
+favicon = [(x, y, r + 0.9, c) for x, y, r, c in dots]
 
 # wordmarks: Space Grotesk, weight 600, tracking -0.03em (the datavil.org wordmark),
 # baked to paths by bake.py on the old grid: baseline y=90, x-height 40..90
