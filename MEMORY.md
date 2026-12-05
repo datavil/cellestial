@@ -1074,3 +1074,5 @@ Deferred layers (`ondata_legend`, `highlight`, `stream`, `bracket`, `cluster_out
 **Why:** the fix stayed local to `dimensional`: the underlay layers carry the points' full mapping, with constant `color`/`fill`/`size` overriding it, plus `show_legend=False` and `tooltips="none"`. ggrust lets a constant override a mapped aesthetic and adds no legend entry.
 
 **How to apply:** when drawing anything beneath a plot's main layer, give it the main layer's mapping (constants override), or `+` layers will read the wrong layer. Related: [[project-deferred-layers-read-frame]].
+
+- Logo: the design record, final assets and generator live in [design/logo/](design/logo/README.md). Read it before any re-design.

@@ -8,7 +8,10 @@
 [![Graphics: ggrust](https://img.shields.io/badge/Graphics-ggrust-FF00CC?logo=rust&logoColor=white)](https://ggrust.datavil.org/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21710311.svg)](https://doi.org/10.5281/zenodo.21710311)
 
-<img align="left" src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/cellestial.anim.svg" alt="Cellestial Logo" width="280">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/datavil/cellestial/master/assets/cellestial-logo-dark.svg">
+  <img alt="Cellestial logo" src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/cellestial-logo-light.svg" width="420">
+</picture>
 
 The __Grammar of Graphics__ for single-cell omics.
 
