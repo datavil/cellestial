@@ -174,8 +174,8 @@ Files to start with:
 
 - [cellestial/single/core/distribution.py](../cellestial/single/core/distribution.py)
 - [cellestial/single/core/distributions.py](../cellestial/single/core/distributions.py)
-- [test/single/violin.ipynb](../test/single/violin.ipynb)
-- [test/single/boxplot.ipynb](../test/single/boxplot.ipynb)
+- `test/single/violin.ipynb` (removed in the notebooks cleanup)
+- `test/single/boxplot.ipynb` (removed in the notebooks cleanup)
 
 Verification: rendered examples no longer emit the current violin/boxplot
 messages, and their treatment of zero values is visible in the example code.
