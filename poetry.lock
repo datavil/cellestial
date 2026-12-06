@@ -1904,19 +1904,19 @@ dev = ["codecov", "pre-commit", "pytest (>=3.1.0)", "pytest-cov", "pytest-xdist"
 
 [[package]]
 name = "ggrust"
-version = "1.1.0"
+version = "1.3.0"
 description = "Grammar-of-graphics plotting engine in Rust with a lets_plot-compatible Python API"
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "ggrust-1.1.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:41090e368629f7c82928783c486ed8cb99b287c3b2f0d869597e3398f3bcce87"},
-    {file = "ggrust-1.1.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:578b4c1dfcb3e30f8d1415943e7187bcbe436ca60ad8d34e24602accb30ddf22"},
-    {file = "ggrust-1.1.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:9d2bf3386feec3620f02a1f7e2bdb78b018b616d956a558c15581f10ae593760"},
-    {file = "ggrust-1.1.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:be8ddabbcab1b5bb40d324b02bd0c7f35b2f5f58c283653c47abbc180be178d3"},
-    {file = "ggrust-1.1.0-cp311-abi3-win_amd64.whl", hash = "sha256:28cfc1ee5cc3888d14f40911c0ab7f8e106021043889a2e408389b11f5ac17af"},
-    {file = "ggrust-1.1.0-cp311-abi3-win_arm64.whl", hash = "sha256:5bf2cf8c6760363f72f623ee65e2ccf21148c2fbda2502cf152242b297b2e2ae"},
-    {file = "ggrust-1.1.0.tar.gz", hash = "sha256:f88b5843904cac2ec161407c2659a68c7989e5baaac526c06608a433a887d10c"},
+    {file = "ggrust-1.3.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:6adb95e39d97e84f3ccb49ed94cde8cc6f5d206581b93fcc4d123260c97f4267"},
+    {file = "ggrust-1.3.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:7662e297259da1872a7e66b1b9e3ae0c669dd6b46f9a7e220210ea321a44b244"},
+    {file = "ggrust-1.3.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:c17718d65613dfb7886c67eb98ad028ca6f2118c40a35a1d6dcc7ab078a2c1ff"},
+    {file = "ggrust-1.3.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:78e8b788195114cf7d392e9f67bd36947c6a47ab660c5fb70b593ea489465ece"},
+    {file = "ggrust-1.3.0-cp311-abi3-win_amd64.whl", hash = "sha256:78cc27a70f45fd713d796895c41b41286ab52dceca874a912657b09553a11ba7"},
+    {file = "ggrust-1.3.0-cp311-abi3-win_arm64.whl", hash = "sha256:c8d1b0d6d5c7973ac88406b48eccfc048acd0c6ea4dca04dff4b1f908dd7bc40"},
+    {file = "ggrust-1.3.0.tar.gz", hash = "sha256:4562c4da793853eb4bfdcc0fdb3f59d7473ffb60b5a7e5e2b081d6248be00f62"},
 ]
 
 [package.dependencies]
