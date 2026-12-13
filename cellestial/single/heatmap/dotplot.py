@@ -57,11 +57,16 @@ from cellestial.util.errors import (
     _did_you_mean,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _container_column,
+    _is_atlas,
+    _modality_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 _DOT_SIZE_MAX = 0.8  # diameter of a 100% dot as a fraction of the cell width
@@ -90,7 +95,7 @@ def _check_sort_by(sort_by: str | Sequence[str] | None, *, columns: list[str]) -
 
 
 def dotplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -132,7 +137,7 @@ def dotplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to include, placed on the x-axis. A mapping assigns
@@ -312,8 +317,8 @@ def dotplot(
 
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _check_markers_flag(markers)
     if markers:

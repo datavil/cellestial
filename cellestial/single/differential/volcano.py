@@ -37,7 +37,10 @@ from cellestial.util.errors import (
     _plural_type_message,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 # Default volcano palette (matches the conventional EnhancedVolcano-style look):
 # brick-red for up, soft cornflower-blue for down, medium-gray for non-significant.
@@ -256,8 +259,8 @@ def volcano(
         )
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_renamed_ranking_key(geom_kwargs, "volcano")
     # Stored analysis results live inside a single modality.
     data = _container(data).select_modality(modality)

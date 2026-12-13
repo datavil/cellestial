@@ -22,12 +22,13 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
     from mudata import MuData
 
 
 def xyplots(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     x: str | Sequence[str],
     y: str | Sequence[str],
     *,
@@ -61,7 +62,7 @@ def xyplots(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     x : str | Sequence[str]
         The key(s) for the x-axis.

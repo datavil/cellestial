@@ -44,14 +44,16 @@ from cellestial.util.errors import (
 )
 
 if TYPE_CHECKING:
+    from cytoplex._cytoplex import Atlas
     from spatialdata import SpatialData
+    from typing_extensions import TypeIs
 
     from cellestial.frames._container import _Container
 
 _PACKAGE_ROOT = str(Path(__file__).parents[1])
 
 
-def _container(data: AnnData | MuData) -> _Container:
+def _container(data: AnnData | MuData | Atlas) -> _Container:
     """
     Return the backend-agnostic container view for `data`.
 
@@ -81,20 +83,33 @@ def _is_spatialdata(data: object) -> TypeGuard[SpatialData]:
     return module is not None and isinstance(data, module.SpatialData)
 
 
+def _is_atlas(data: object) -> TypeIs[Atlas]:
+    """
+    Return whether `data` is a cytoplex Atlas.
+
+    Notes
+    -----
+    cytoplex is optional and does not export the class, so the check reads the
+    name the class publishes (`cytoplex.Atlas`) instead of importing it.
+    """
+    cls = type(data)
+    return cls.__module__ == "cytoplex" and cls.__name__ == "Atlas"
+
+
 @overload
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: str
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: str
 ) -> tuple[AnnData, str]: ...
 
 
 @overload
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: None = None
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: None = None
 ) -> tuple[AnnData, None]: ...
 
 
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: str | None = None
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: str | None = None
 ) -> tuple[AnnData, str | None]:
     """
     Return the data object holding stored results, and `group_by` as it names it.
@@ -112,7 +127,7 @@ def _modality_source(
     return holder, container.modality_column(modality, group_by)
 
 
-def _container_column(data: AnnData | MuData, modality: str | None, group_by: str) -> str:
+def _container_column(data: AnnData | MuData | Atlas, modality: str | None, group_by: str) -> str:
     """
     Return the container's name for a group column that came from a modality.
 
@@ -347,7 +362,7 @@ def _validate_tooltips(
         raise KeyNotFoundError(msg)
 
 
-def _qualified_alternatives(data: AnnData | MuData | None, key: str) -> list[str]:
+def _qualified_alternatives(data: AnnData | MuData | Atlas | None, key: str) -> list[str]:
     """
     Return metadata columns that differ from `key` only by a modality prefix.
 
@@ -369,7 +384,7 @@ def _qualified_alternatives(data: AnnData | MuData | None, key: str) -> list[str
 def _validate_aesthetic_columns(
     frame: pl.DataFrame,
     *,
-    data: AnnData | MuData | None = None,
+    data: AnnData | MuData | Atlas | None = None,
     **aesthetics: str | None,
 ) -> None:
     """Raise KeyNotFoundError if an aesthetic argument does not name a column in `frame`."""
@@ -392,7 +407,7 @@ def _validate_aesthetic_columns(
 def _resolve_tooltips(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None,
     *,
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     variable_keys: list[str],
     defaults: Sequence[str],
     metadata_columns: list[str] | None = None,
@@ -654,7 +669,7 @@ def _reject_sequence_key(key: object, *, singular: str, plural: str) -> None:
         raise InvalidArgumentTypeError(msg)
 
 
-def _require_feature_key(data: AnnData | MuData, key: str | None) -> None:
+def _require_feature_key(data: AnnData | MuData | Atlas, key: str | None) -> None:
     """Validate that a provided color key resolves to a known column or variable."""
     if key is None:
         return
@@ -669,7 +684,7 @@ def _require_feature_key(data: AnnData | MuData, key: str | None) -> None:
 
 
 def _require_add_keys(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     add_keys: Sequence[str] | None,
     frame_columns: Sequence[str] = (),
 ) -> None:
@@ -678,7 +693,7 @@ def _require_add_keys(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     add_keys : Sequence[str] | None
         The extra names to materialise into the frame.
@@ -713,14 +728,14 @@ def _require_add_keys(
     raise KeyNotFoundError(msg)
 
 
-def _is_variable_key(data: AnnData | MuData, key: str | None) -> bool:
+def _is_variable_key(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     if key is None:
         return False
 
     return _container(data).owns_variable(key)
 
 
-def _are_variables(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_variables(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     if keys is None:
         return False
 
@@ -728,14 +743,14 @@ def _are_variables(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
     return all(container.owns_variable(key) for key in keys)
 
 
-def _is_observation_key(data: AnnData | MuData, key: str | None) -> bool:
+def _is_observation_key(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     if key is None:
         return False
 
     return key in _container(data).observation_columns()
 
 
-def _are_observations(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_observations(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     if keys is None:
         return False
 
@@ -744,7 +759,7 @@ def _are_observations(data: AnnData | MuData, keys: Sequence[str] | None) -> boo
 
 
 def _select_variable_keys(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | None,
 ) -> list[str]:
     """
@@ -763,7 +778,7 @@ def _select_variable_keys(
 
 
 def _collect_aes_columns(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     *,
     keys: Sequence[str | None],
     mapping: FeatureSpec | None,
@@ -776,7 +791,7 @@ def _collect_aes_columns(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str | None]
         Explicit string references (e.g., the color key, x/y keys).
@@ -821,7 +836,7 @@ def _collect_aes_columns(
             variable_keys.append(candidate)
 
 
-def _is_observation_feature(data: AnnData | MuData, key: str | None) -> bool:
+def _is_observation_feature(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     """Check whether the key is in observations axis (axis=0)."""
     if key is None:
         return False
@@ -830,7 +845,7 @@ def _is_observation_feature(data: AnnData | MuData, key: str | None) -> bool:
     return key in container.observation_columns() or container.owns_variable(key)
 
 
-def _are_observation_features(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_observation_features(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     """Check whether all the keys are in observations axis (axis=0)."""
     if keys is None:
         return False
@@ -840,7 +855,7 @@ def _are_observation_features(data: AnnData | MuData, keys: Sequence[str] | None
     return all((key in columns or container.owns_variable(key)) for key in keys)
 
 
-def _is_variable_feature(data: AnnData | MuData, key: str | None) -> bool:
+def _is_variable_feature(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     """Check whether the key is in variable axis (axis=1)."""
     if key is None:
         return False
@@ -848,7 +863,7 @@ def _is_variable_feature(data: AnnData | MuData, key: str | None) -> bool:
     return key in _container(data).variable_columns()
 
 
-def _are_variable_features(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_variable_features(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     """Check whether all the keys are in variable axis (axis=1)."""
     if keys is None:
         return False
@@ -904,7 +919,7 @@ def _reject_removed_variable_keys(geom_kwargs: dict[str, object], function: str)
 
 
 def _resolve_embedding_key(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     dimensions: str,
     embedding_key: str | None,
     xy: Sequence[int],
@@ -914,7 +929,7 @@ def _resolve_embedding_key(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         Single-cell data object providing the embedding store.
     dimensions : str
         Embedding family, e.g. `"umap"`, `"pca"`, `"tsne"`.
@@ -955,9 +970,8 @@ def _resolve_embedding_key(
     if embedding_key is not None:
         return embedding_key.upper()
 
-    embeddings = _container(data).observation_embeddings()
-    candidates = list(embeddings.keys())
-    shapes = {key: embeddings[key].shape[1] for key in candidates}
+    shapes = _container(data).observation_embedding_widths()
+    candidates = list(shapes)
 
     target = f"X_{dimensions.upper()}"
     needed = max(xy)
@@ -993,7 +1007,7 @@ def _resolve_embedding_key(
 
 
 def _determine_axis(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: str | Sequence[str],
     companions: Sequence[str | None] = (),
 ) -> Literal[0, 1]:
@@ -1002,7 +1016,7 @@ def _determine_axis(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : str | Sequence[str]
         The keys the axis is being determined for.

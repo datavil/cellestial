@@ -374,3 +374,7 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `pbmc3k` (new: real 10x PBMC 3k, `scripts/build_pbmc3k.py`) | Claude Opus 5.5 |  |
 | `_compute_violin_polygons` (one `partition_by` into (variable, group) cells instead of a filter per cell; output identical) | Claude Opus 5.5 |  |
 | `heatmap` (x axis padded on the left only, so the dendrogram meets the last column; fixed-cell `x_span` follows) | Claude Opus 5.5 |  |
+| `_AtlasContainer` (cytoplex Atlas view: names and widths from the schema, `read_observations` in one plan run), `_is_atlas` | Claude Opus 5.5 |  |
+| `_atlas_observations_frame`, `_atlas_variables_frame`, `build_frame` (Atlas branch) | Claude Opus 5.5 |  |
+| `_select_metadata_columns`, `_dimension_count` (extracted from the two frame builders, behavior unchanged) | Claude Opus 5.5 |  |
+| `_Container.observation_embedding_widths`, `_resolve_dimension_prefix` and `_observation_embeddings_cover` (read widths without loading embeddings) | Claude Opus 5.5 |  |

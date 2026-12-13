@@ -36,16 +36,20 @@ from cellestial.util.errors import (
     NonCategoricalColumnError,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 
 def embedding_density(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     group_by: str | None = None,
     *,
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
@@ -71,7 +75,7 @@ def embedding_density(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     group_by : str | None, default=None
         Categorical cell metadata to split the cells by, one panel per group.
@@ -169,8 +173,8 @@ def embedding_density(
         cl.embedding_density(data, group_by="cell_type_lvl1", dimensions="tsne")
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_constant_color_fill(
         geom_kwargs,
         function="embedding_density",
@@ -270,7 +274,7 @@ def embedding_density(
     return plot
 
 
-def _require_observation_column(data: AnnData | MuData, column: str) -> None:
+def _require_observation_column(data: AnnData | MuData | Atlas, column: str) -> None:
     """Raise `KeyNotFoundError` if `column` is not a cell metadata column, naming close matches."""
     available = list(_container(data).observation_columns())
     if column in available:
@@ -282,7 +286,7 @@ def _require_observation_column(data: AnnData | MuData, column: str) -> None:
     raise KeyNotFoundError(msg)
 
 
-def _category_levels(data: AnnData | MuData, column: str) -> list[str] | None:
+def _category_levels(data: AnnData | MuData | Atlas, column: str) -> list[str] | None:
     """Return the category order of a categorical cell metadata `column`, or None if it has none."""
     values = _container(data).observation_metadata()[column]
     if isinstance(values.dtype, CategoricalDtype):

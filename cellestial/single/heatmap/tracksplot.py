@@ -41,11 +41,16 @@ from cellestial.util.errors import (
     InvalidArgumentError,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _container_column,
+    _is_atlas,
+    _modality_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, LayerSpec, PlotSpec
 
 # Track geometry in y data units: track `i` (top to bottom) spans
@@ -62,7 +67,7 @@ _DEFAULT_TRACK_FILL = "#3f3f3f"
 
 
 def tracksplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -102,7 +107,7 @@ def tracksplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to plot, one track each, top to bottom. A mapping assigns
@@ -240,8 +245,8 @@ def tracksplot(
         )
 
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     if geom not in ("bar", "area"):
         msg = f"`geom` must be 'bar' or 'area', got {geom!r}."
         raise InvalidArgumentError(msg)

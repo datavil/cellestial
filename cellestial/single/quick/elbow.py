@@ -20,7 +20,10 @@ from mudata import MuData
 from cellestial.frames import _pca_variance_frame
 from cellestial.themes import _THEME_SCATTER_BASE
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
     from ggrust.plot.core import FeatureSpec, PlotSpec
@@ -130,8 +133,8 @@ def elbow(
         cl.elbow(data, n_pcs=20, geom_color="#0f4f8f", size=4)
     """
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     # Stored analysis results live inside a single modality.
     data = _container(data).select_modality(modality)
     if "color" in geom_kwargs:

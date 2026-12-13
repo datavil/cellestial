@@ -15,12 +15,13 @@ from cellestial.util import _reject_sequence_key
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 
 
 def violin(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | Sequence[str],
     *,
     frame: DataFrame | None = None,
@@ -55,7 +56,7 @@ def violin(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str | Sequence[str]
         The key(s) to get the values (numerical).
@@ -263,7 +264,7 @@ def violin(
 
 
 def boxplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | Sequence[str],
     *,
     frame: DataFrame | None = None,
@@ -298,7 +299,7 @@ def boxplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str | Sequence[str]
         The key(s) to get the values (numerical).
@@ -500,7 +501,7 @@ def boxplot(
 
 
 def histogram(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str,
     *,
     frame: DataFrame | None = None,
@@ -530,7 +531,7 @@ def histogram(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str
         The key to get the values (numerical).

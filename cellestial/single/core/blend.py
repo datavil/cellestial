@@ -45,10 +45,12 @@ from cellestial.util.errors import (
     VariableNotFoundError,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from ggrust.plot.subplots import SupPlotsSpec
 
@@ -59,7 +61,7 @@ _HEX_DIGITS = [f"{value:02x}" for value in range(256)]
 
 
 def blend(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: tuple[str, str] | Sequence[str],
     *,
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
@@ -84,7 +86,7 @@ def blend(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : tuple[str, str] | Sequence[str]
         The two variable (gene) names to blend, e.g. `("CD3E", "CD8A")`.
@@ -179,8 +181,8 @@ def blend(
         cl.blend(data, keys=("CD3E", "MS4A1"), colors=("#ff0000", "#0000ff"))
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_constant_color_fill(
         geom_kwargs,
         function="blend",
@@ -318,7 +320,7 @@ def blend(
     return grid
 
 
-def _require_variable(data: AnnData | MuData, key: str) -> None:
+def _require_variable(data: AnnData | MuData | Atlas, key: str) -> None:
     """Raise `VariableNotFoundError` with a close match when `key` is not a variable name."""
     container = _container(data)
     if container.owns_variable(key):

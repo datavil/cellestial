@@ -1202,6 +1202,31 @@ docs = ["ipython", "matplotlib", "numpydoc", "sphinx"]
 tests = ["pytest", "pytest-cov", "pytest-xdist"]
 
 [[package]]
+name = "cytoplex"
+version = "0.1.0"
+description = "Lazy, streaming single-cell analysis, written in Rust, used from Python."
+optional = false
+python-versions = ">=3.10"
+groups = ["dev"]
+files = [
+    {file = "cytoplex-0.1.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:5bf7caf97c12374a03a0056d3743af318ab269b25ac1474eba9073f372cd6ec5"},
+    {file = "cytoplex-0.1.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:b270be6b4c711fdbaeea173f0252b69f8cbafc062ad90ad93fa179eb8008a790"},
+    {file = "cytoplex-0.1.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:de19e70851d3ab9cba41a33cddd12ccadf9dfc9acdba2e2795a7f2ba339f030d"},
+    {file = "cytoplex-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:be5c866e6ccb55ef33b050c12edb5c4fecf3f15422faed96d6b555b929379af6"},
+    {file = "cytoplex-0.1.0-cp310-abi3-win_amd64.whl", hash = "sha256:b9fccb0687d7cbb22883ce1e3b1d22418e22219195b8a535cfe409de01f18193"},
+    {file = "cytoplex-0.1.0-cp310-abi3-win_arm64.whl", hash = "sha256:cb73f3cbba42637cd57065e9543390d4050453da1bd48e2cc4221cdb686e6c5b"},
+    {file = "cytoplex-0.1.0.tar.gz", hash = "sha256:22aa1ecd93950ecee36c50742dc9ddfb0add4c852ebdf1cf5c9b0173d3573d45"},
+]
+
+[package.dependencies]
+numpy = ">=2.2"
+polars = ">=1.34"
+scipy = ">=1.15"
+
+[package.extras]
+plot = ["anndata (>=0.12.19) ; python_full_version >= \"3.11.0\"", "cellestial (>=1.0.1) ; python_full_version >= \"3.11.0\""]
+
+[[package]]
 name = "dask"
 version = "2026.1.1"
 description = "Parallel PyData with Task Scheduling"
@@ -4682,7 +4707,7 @@ version = "1.41.1"
 description = "Blazingly fast DataFrame library"
 optional = false
 python-versions = ">=3.10"
-groups = ["main"]
+groups = ["main", "dev"]
 files = [
     {file = "polars-1.41.1-py3-none-any.whl", hash = "sha256:b758df44b0d5dc3f19b2d81eaa3c617d53196226163d41e7ccd240ab494274da"},
     {file = "polars-1.41.1.tar.gz", hash = "sha256:4a8df19475a68c3b4a65466b2683fc3a9a76053a591cde1748d84b690aff9338"},
@@ -4727,7 +4752,7 @@ version = "1.41.1"
 description = "Blazingly fast DataFrame library"
 optional = false
 python-versions = ">=3.10"
-groups = ["main"]
+groups = ["main", "dev"]
 files = [
     {file = "polars_runtime_32-1.41.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:3791802e0665ab66e72cdacf94966fd409f408acd7d16c1a31ecc74ea06aa6e8"},
     {file = "polars_runtime_32-1.41.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:df0de10d152ebd2fb3cccd0a2a26db68138440bc44164e831a7c9a50f73adf8b"},
@@ -8312,4 +8337,4 @@ spatial = ["spatialdata", "spatialdata"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "61d3f29c1faee353700335eeb87eb5bc8aee7a9079810fcff9676b61ed90f635"
+content-hash = "0df20a3faf42b5bf79e5a44449739f27acf357cc79bef29ada2e38927d7e3352"

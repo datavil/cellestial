@@ -56,11 +56,15 @@ from cellestial.util.errors import (
     _did_you_mean,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _modality_source
+from cellestial.util.utilities import (
+    _is_atlas,
+    _modality_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
     AnnotationColors = Mapping[str, str] | Sequence[str]
@@ -432,7 +436,7 @@ def _reject_removed_annotated_heatmap_keywords(geom_kwargs: dict[str, object]) -
 
 
 def annotated_heatmap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     group_by: str | None = None,
     *,
@@ -483,7 +487,7 @@ def annotated_heatmap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str]
         Variable keys to include, placed on the x-axis.
@@ -670,8 +674,8 @@ def annotated_heatmap(
             scale_axis=0,
         )
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _reject_removed_annotated_heatmap_keywords(geom_kwargs)
     keys, _ = _resolve_key_groups(list(keys))

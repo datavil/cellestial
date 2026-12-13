@@ -18,13 +18,14 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from mudata import MuData
     from polars import DataFrame
 
 
 def umap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
@@ -68,7 +69,7 @@ def umap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -262,7 +263,7 @@ def umap(
 
 
 def tsne(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
@@ -306,7 +307,7 @@ def tsne(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -500,7 +501,7 @@ def tsne(
 
 
 def pca(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
@@ -544,7 +545,7 @@ def pca(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -738,7 +739,7 @@ def pca(
 
 
 def expression(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str,
     *,
     frame: DataFrame | None = None,
@@ -781,7 +782,7 @@ def expression(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str
         The key (gene names) to color the points by.

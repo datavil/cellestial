@@ -45,8 +45,10 @@ from cellestial.util import (
     _warn,
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 
@@ -147,7 +149,7 @@ def _outline_layers(
 
 
 def dimensional(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
@@ -192,7 +194,7 @@ def dimensional(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -357,8 +359,8 @@ def dimensional(
 
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     # HANDLE: key
     _reject_sequence_key(key, singular="dimensional", plural="dimensionals")

@@ -39,6 +39,7 @@
 - [Project: build_frame categoricals are pl.Enum](project_build_frame_enum.md) — Source category order via pl.Enum; accept Enum in dtype checks, cast to String before string compares/joins
 - [Feedback: Quick plots keep default fill](feedback_quick_plots_keep_default_fill.md) — `highest_expressed_genes` keeps per-gene fill; no-promotion rule not applied to convenience plots
 - [Project: Layer 0 carries the mapping](project_layer_zero_mapping.md) — Deferred `+` layers read aesthetics from layer 0; underlays (e.g. `outline=True`) must carry the main mapping with constants overriding
+- [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, detection by type name, unique string columns slow every read
 
 
 ---
@@ -1076,3 +1077,22 @@ Deferred layers (`ondata_legend`, `highlight`, `stream`, `bracket`, `cluster_out
 **How to apply:** when drawing anything beneath a plot's main layer, give it the main layer's mapping (constants override), or `+` layers will read the wrong layer. Related: [[project-deferred-layers-read-frame]].
 
 - Logo: the design record, final assets and generator live in [design/logo/](design/logo/README.md). Read it before any re-design.
+
+## Source: project_atlas_container.md
+
+---
+name: project-atlas-container
+description: cytoplex Atlas support routes through `_AtlasContainer`; one `select` per frame, detection by type name, unique string columns make every read slow
+metadata:
+  type: project
+---
+
+cytoplex `Atlas` support goes through `_AtlasContainer` in `frames/_container.py`, next to the MuData one ([[project-mudata-container]]).
+
+**Why:** every read of an Atlas runs its lazy plan, so a frame must come from a single `Atlas.select` call; names and embedding widths come from `features()` / `schema()`, which read nothing.
+
+**How to apply:**
+- Never add per-column or per-embedding reads to a plot; extend `read_observations` instead.
+- `cytoplex.Atlas` is not importable in 0.1.0, so `_is_atlas` checks the type's published name.
+- Explicitly reading a stale column raises; reading the whole table leaves it out.
+- In cytoplex 0.1.0, `select` pays for a cell column holding a unique string per cell (e.g. `observation_joinid`) even when it is not requested: about 0.7 s on 200k cells, measured 2026-12-13. Drop such columns before benchmarking.

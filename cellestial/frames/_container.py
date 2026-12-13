@@ -15,14 +15,17 @@ from cellestial.util.errors import (
     AmbiguousColumnError,
     AmbiguousVariableError,
     KeyNotFoundError,
+    UnsupportedDataTypeError,
     VariableNotFoundError,
     _did_you_mean,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from numpy.typing import NDArray
 
 
@@ -148,6 +151,10 @@ class _Container:
     def observation_embeddings(self) -> dict[str, NDArray]:
         """Return the observation-axis embeddings."""
         return {name: _as_array(value) for name, value in self._data.obsm.items()}
+
+    def observation_embedding_widths(self) -> dict[str, int]:
+        """Return the number of dimensions of each observation-axis embedding."""
+        return {name: value.shape[1] for name, value in self.observation_embeddings().items()}
 
     def variable_embeddings(self) -> dict[str, NDArray]:
         """Return the variable-axis embeddings."""
@@ -493,6 +500,250 @@ class _MuDataContainer(_Container):
         return pl.Series(key, aligned)
 
 
+class _AtlasContainer(_Container):
+    """
+    Container for a cytoplex Atlas, a lazy plan over an on-disk store.
+
+    Notes
+    -----
+    Internal, see `_Container`. Reading data runs the plan, so names, columns
+    and embedding widths are answered from its schema, and
+    `read_observations` fetches everything a frame needs in a single run. The
+    expression matrix is never read whole: only the requested variables are.
+
+    Variables are named by gene ID. A gene symbol works too when it belongs to
+    exactly one gene.
+    """
+
+    __slots__ = ("_variable_names", "_variable_table")
+
+    _data: Atlas  # ty: ignore[incompatible-attribute-override]
+
+    def __init__(self, data: Atlas) -> None:
+        self._data = data
+        self._variable_table: pl.DataFrame | None = None
+        self._variable_names: pd.Index | None = None
+
+    def _variables(self) -> pl.DataFrame:
+        """Return the gene IDs and symbols (`id`, `symbol`) the plan can read, from its schema."""
+        if self._variable_table is None:
+            # Features are named `layer:gene_id`; neither part can contain a colon.
+            self._variable_table = (
+                self._data.features()
+                .filter(pl.col("kind") == "gene")
+                .select(pl.col("feature").str.split(":").list.last().alias("id"), "symbol")
+                .unique("id", keep="first", maintain_order=True)
+            )
+        return self._variable_table
+
+    def observation_metadata(self) -> pd.DataFrame:
+        return self._data.cells.to_polars().to_pandas().set_index("cell_id")
+
+    def variable_metadata(self) -> pd.DataFrame:
+        return self._data.genes.to_polars().to_pandas().set_index("gene_id")
+
+    def observation_columns(self) -> pd.Index:
+        return pd.Index([name for name in self._data.cells.names() if name != "cell_id"])
+
+    def variable_columns(self) -> pd.Index:
+        return pd.Index([name for name in self._data.genes.names() if name != "gene_id"])
+
+    def observation_names(self) -> pd.Index:
+        return pd.Index(self._data.cell_ids().to_list())
+
+    def variable_names(self) -> pd.Index:
+        """Return every name a variable answers to: the gene IDs, then the symbols."""
+        if self._variable_names is None:
+            table = self._variables()
+            names = [*table["id"], *table["symbol"].drop_nulls()]
+            self._variable_names = pd.Index(names).unique()
+        return self._variable_names
+
+    def n_observations(self) -> int:
+        return self._data.count_cells()
+
+    def select_modality(self, modality: str | None) -> AnnData:
+        """
+        Reject plots that read stored analysis results or the whole matrix.
+
+        Raises
+        ------
+        UnsupportedDataTypeError
+            Always: an Atlas holds neither.
+        """
+        msg = (
+            "An `Atlas` stores no analysis results (gene rankings, PCA variance, dendrograms) "
+            "and is not loaded whole, which this plot or option needs. Convert it first with "
+            "`data = data.to_anndata(var_names='symbol')` and compute the results on that, or "
+            "turn the option off (e.g. `dendrogram=False`, `markers=False`, no `modality`)."
+        )
+        raise UnsupportedDataTypeError(msg)
+
+    def _embedding_widths(self, axis: str) -> dict[str, int]:
+        return {
+            embedding["name"]: embedding["width"]
+            for embedding in self._data.schema()["embeddings"]
+            if embedding["axis"] == axis
+        }
+
+    def observation_embedding_widths(self) -> dict[str, int]:
+        return self._embedding_widths("cells")
+
+    def observation_embeddings(self) -> dict[str, NDArray]:
+        return {
+            name: self._data.embedding(name).to_numpy() for name in self._embedding_widths("cells")
+        }
+
+    def variable_embeddings(self) -> dict[str, NDArray]:
+        return {
+            name: self._data.embedding(name).to_numpy() for name in self._embedding_widths("genes")
+        }
+
+    def owns_variable(self, key: str) -> bool:
+        return key in self.variable_names()
+
+    def resolve_variable(self, key: str) -> tuple[None, str]:
+        """
+        Resolve `key`, a gene ID or a symbol, to a gene ID.
+
+        Raises
+        ------
+        VariableNotFoundError
+            If `key` is neither a gene ID nor a symbol.
+        AmbiguousVariableError
+            If `key` is the symbol of more than one gene.
+
+        Notes
+        -----
+        A gene ID wins over another gene's symbol, so every gene stays reachable.
+        """
+        if key not in self.variable_names():
+            msg = f"Keys not found in variable names (gene IDs and symbols): [{key!r}]"
+            hint = _did_you_mean(key, self.variable_names())
+            if hint:
+                msg += f". {hint}"
+            raise VariableNotFoundError(msg)
+        table = self._variables()
+        if key in table["id"]:
+            return None, key
+        owners = table.filter(pl.col("symbol") == key)["id"].to_list()
+        if len(owners) > 1:
+            msg = (
+                f"`{key}` is the symbol of more than one gene. Pass the gene ID instead, "
+                f"one of: {owners}."
+            )
+            raise AmbiguousVariableError(msg)
+        return None, owners[0]
+
+    def fetch_variable_columns(self, keys: Sequence[str]) -> list[pl.Series]:
+        return self.read_observations(variable_keys=keys)[1:]
+
+    def readable_observation_columns(self) -> list[str]:
+        """
+        Return the observation columns a plan can still read.
+
+        Notes
+        -----
+        A later step of the plan can make a stored column stale (a QC total
+        after genes are filtered out). Reading the whole table leaves such
+        columns out; reading one by name raises.
+        """
+        from cytoplex import cell_column
+        from cytoplex.errors import StaleColumnError
+
+        readable = []
+        for name in self.observation_columns():
+            try:
+                self._data.resolve(cell_column(name))
+            except StaleColumnError:
+                continue
+            readable.append(name)
+        return readable
+
+    def require_readable_variable_columns(self, names: Sequence[str]) -> None:
+        """
+        Reject variable columns that a later step of the plan made stale.
+
+        Raises
+        ------
+        KeyNotFoundError
+            If a column can no longer be read.
+        """
+        from cytoplex import gene_column
+        from cytoplex.errors import StaleColumnError
+
+        for name in names:
+            try:
+                self._data.resolve(gene_column(name))
+            except StaleColumnError as error:
+                msg = f"The `Atlas` cannot provide the requested columns: {error}"
+                raise KeyNotFoundError(msg) from error
+
+    def read_observations(
+        self,
+        metadata_columns: Sequence[str] = (),
+        dimensions: Sequence[tuple[str, int]] = (),
+        variable_keys: Sequence[str] = (),
+    ) -> list[pl.Series]:
+        """
+        Return the cell IDs and the requested columns, running the plan once.
+
+        Parameters
+        ----------
+        metadata_columns : Sequence[str]
+            Observation metadata columns.
+        dimensions : Sequence[tuple[str, int]]
+            Embedding dimensions, as the embedding's name and the 0-based dimension.
+        variable_keys : Sequence[str]
+            Gene IDs or symbols.
+
+        Returns
+        -------
+        list[pl.Series]
+            The cell IDs, then one series per request in the order given.
+            Variables are named as requested and dimensions `NAME1`, `NAME2`, ...
+
+        Raises
+        ------
+        VariableNotFoundError
+            If a variable key is neither a gene ID nor a symbol.
+        AmbiguousVariableError
+            If a variable key is the symbol of more than one gene.
+        KeyNotFoundError
+            If the plan cannot read a request: it has no default layer, or an
+            earlier step removed a gene or made a column stale.
+        """
+        from cytoplex import gene_expression
+        from cytoplex.errors import ResolutionError, StaleColumnError
+
+        features = [
+            *(f"meta:{name}" for name in metadata_columns),
+            *(f"{name}:{index}" for name, index in dimensions),
+        ]
+        # Numbered names, since a key could clash with an argument of `select`.
+        expressions = {
+            f"variable_{index}": gene_expression(self.resolve_variable(key)[1])
+            for index, key in enumerate(variable_keys)
+        }
+        if not features and not expressions:
+            return [self._data.cell_ids()]
+        try:
+            frame = self._data.select(*features, **expressions)  # ty: ignore[invalid-argument-type]
+        except (ResolutionError, StaleColumnError) as error:
+            msg = f"The `Atlas` cannot provide the requested columns: {error}"
+            raise KeyNotFoundError(msg) from error
+
+        names = [
+            "cell_id",
+            *metadata_columns,
+            *(f"{name.upper()}{index + 1}" for name, index in dimensions),
+            *variable_keys,
+        ]
+        return [
+            series.alias(name) for series, name in zip(frame.get_columns(), names, strict=True)
+        ]
+
+
 def _container(data: object) -> _Container:
     """
     Return the container view for `data`.
@@ -506,4 +757,6 @@ def _container(data: object) -> _Container:
         return _MuDataContainer(data)
     if isinstance(data, AnnData):
         return _Container(data)
-    raise _unsupported_data_type(data, AnnData, MuData)
+    if _is_atlas(data):
+        return _AtlasContainer(data)
+    raise _unsupported_data_type(data, AnnData, MuData, "Atlas")

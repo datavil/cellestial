@@ -60,6 +60,16 @@ cl.umap(
   <img src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/first-umap.svg" alt="UMAP coloured by cell type" width="600">
 </p>
 
+A [cytoplex](https://github.com/datavil/cytoplex) `Atlas` works the same way. Only the columns a plot needs are read, so the expression matrix never has to fit in memory:
+
+```python
+import cytoplex as cp
+
+atlas = cp.scan("pbmc3k.cpx").with_default_layer("log1p")
+
+cl.violin(atlas, key="LYZ")
+```
+
 ## Examples
 
 ### Spatial omics

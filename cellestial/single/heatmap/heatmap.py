@@ -49,11 +49,16 @@ from cellestial.util import (
     _warn,
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _container_column,
+    _is_atlas,
+    _modality_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 _COLOR_BAR_LEGEND_SIZE = (70, 250)  # pixels (width, height)
@@ -61,7 +66,7 @@ _X_EXPAND = 0.05  # x axis padding on the left, as a fraction of the data range
 
 
 def heatmap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -108,7 +113,7 @@ def heatmap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to include, placed on the x-axis. A mapping assigns
@@ -334,8 +339,8 @@ def heatmap(
         cl.heatmap(data, markers=True, n_genes=5, aggregate=True)
 
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _check_markers_flag(markers)
     if markers:
@@ -627,7 +632,7 @@ def heatmap(
 
 
 def matrixplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -669,7 +674,7 @@ def matrixplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to include, placed on the x-axis. A mapping assigns

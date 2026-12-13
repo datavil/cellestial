@@ -7,6 +7,20 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Added
+- cytoplex `Atlas` support. `build_frame` and the plots that read cell metadata,
+  genes or embeddings (dimensional, distribution, scatter, bar and heatmap
+  families, `xyplot`, `blend`, `embedding_density`, `ridge`,
+  `annotated_heatmap`) accept an `Atlas` directly. Genes are named by ID, or by
+  symbol when the symbol belongs to one gene, and values come from the default
+  layer. Each frame reads only the requested columns, in a single run of the
+  plan. Plots that need stored results or the whole matrix (`markers`,
+  `volcano`, `elbow`, `highest_expressed_genes`, `marker_genes`, and the
+  `dendrogram` / `markers` options) raise an error naming the conversion,
+  `data.to_anndata(var_names='symbol')`.
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed

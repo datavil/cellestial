@@ -29,6 +29,7 @@ from cellestial.util.errors import (
 
 if TYPE_CHECKING:
     from anndata import AnnData
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
     from mudata import MuData
 
@@ -63,7 +64,7 @@ def _require_groups_in_every_key(
 
 
 def dimensionals(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     mapping: FeatureSpec | None = None,
@@ -122,7 +123,7 @@ def dimensionals(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys (cell features) to color the points by.
@@ -420,7 +421,7 @@ def dimensionals(
 
 
 def umaps(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     mapping: FeatureSpec | None = None,
@@ -478,7 +479,7 @@ def umaps(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys (cell features) to color the points by.
@@ -772,7 +773,7 @@ def umaps(
 
 
 def tsnes(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     mapping: FeatureSpec | None = None,
@@ -830,7 +831,7 @@ def tsnes(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys (cell features) to color the points by.
@@ -1122,7 +1123,7 @@ def tsnes(
 
 
 def pcas(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     mapping: FeatureSpec | None = None,
@@ -1180,7 +1181,7 @@ def pcas(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys (cell features) to color the points by.
@@ -1473,7 +1474,7 @@ def pcas(
 
 
 def expressions(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     mapping: FeatureSpec | None = None,
@@ -1530,7 +1531,7 @@ def expressions(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys (gene names) to color the points by.

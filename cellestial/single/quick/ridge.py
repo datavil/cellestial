@@ -37,10 +37,12 @@ from cellestial.util.errors import (
     _plural_type_message,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from ggrust.plot.subplots import SupPlotsSpec
     from polars import DataFrame
@@ -86,7 +88,7 @@ def _check_ridge_scale(scale: object) -> None:
 
 
 def ridge(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str,
     group_by: str,
     *,
@@ -113,7 +115,7 @@ def ridge(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str
         The key to get the values (numerical).
@@ -233,8 +235,8 @@ def ridge(
         ridge
     """
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _reject_sequence_key(key, singular="ridge", plural="ridges")
     _check_ridge_scale(scale)
@@ -333,7 +335,7 @@ def ridge(
 
 
 def ridges(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     group_by: str,
     *,
@@ -372,7 +374,7 @@ def ridges(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str]
         The keys to get the values (numerical).

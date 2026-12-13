@@ -22,12 +22,13 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from mudata import MuData
 
 
 def scatter(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     mapping: FeatureSpec,
     *,
     axis: Literal[0, 1] | None = None,
@@ -45,7 +46,7 @@ def scatter(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     mapping : FeatureSpec | None, default=None
         Aesthetic mappings for the plot, the result of `aes()`.

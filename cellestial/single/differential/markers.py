@@ -34,7 +34,10 @@ from cellestial.util.errors import (
     InvalidArgumentTypeError,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
     from ggrust.plot.subplots import SupPlotsSpec
@@ -225,8 +228,8 @@ def markers(
 
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_renamed_ranking_key(geom_kwargs, "markers")
     # Stored analysis results live inside a single modality.
     data = _container(data).select_modality(modality)

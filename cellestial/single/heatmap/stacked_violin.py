@@ -47,11 +47,16 @@ from cellestial.util import (
 )
 from cellestial.util.dendrogram import _GEOM_LINE_UNIT
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _container_column,
+    _is_atlas,
+    _modality_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex._cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 _CELL_HEIGHT_RATIO = 1.5  # violins get taller-than-wide cells
@@ -59,7 +64,7 @@ _COLOR_BAR_LEGEND_SIZE = (70, 250)  # pixels (width, height)
 
 
 def stacked_violin(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -109,7 +114,7 @@ def stacked_violin(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys laid out along the x-axis, one column of violins per
@@ -311,8 +316,8 @@ def stacked_violin(
         cl.stacked_violin(data, markers=True, n_genes=5)
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     # CHECK: options, before any data is read
     fill_statistics = ["median", "mean", "group", "variable", None]
     if fill_statistic not in fill_statistics:
