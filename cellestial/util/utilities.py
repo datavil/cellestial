@@ -89,8 +89,9 @@ def _is_atlas(data: object) -> TypeIs[Atlas]:
 
     Notes
     -----
-    cytoplex is optional and does not export the class, so the check reads the
-    name the class publishes (`cytoplex.Atlas`) instead of importing it.
+    cytoplex does not export the class yet (datavil/cytoplex#20), so the check
+    reads the name the class publishes, `cytoplex.Atlas`. Replace it with an
+    `isinstance` check once it does.
     """
     cls = type(data)
     return cls.__module__ == "cytoplex" and cls.__name__ == "Atlas"

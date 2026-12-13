@@ -293,6 +293,32 @@ def test_computed_embedding_is_plotted(atlas):
     assert "FRESH3" not in columns
 
 
+def test_embedding_density_reads_once(atlas, monkeypatch):
+    """The category order comes from the frame, not from a second read of the cells."""
+
+    def fail(self):
+        raise AssertionError("the cell table was read again")
+
+    monkeypatch.setattr(_AtlasContainer, "observation_metadata", fail)
+    frame = cl.embedding_density(atlas, group_by=GROUP).data
+    assert isinstance(frame[GROUP].dtype, pl.Enum)
+
+
+@pytest.mark.parametrize("share", ["frame", "panel"])
+def test_one_read_serves_several_plots(atlas, share):
+    """A shared frame, or a collected panel of genes, plots the same values as the Atlas."""
+    if share == "frame":
+        source = atlas
+        options = {"frame": cl.build_frame(atlas, variable_keys=GENES, include_dimensions=2)}
+    else:
+        source = atlas.select_genes(GENES).collect()
+        options = {}
+    for gene in GENES:
+        columns = ["X_UMAP1", "X_UMAP2", gene]
+        shared = cl.umap(source, gene, sampling="none", **options).data.select(columns)
+        assert_frame_equal(shared, cl.umap(atlas, gene, sampling="none").data.select(columns))
+
+
 # ---------------------------------------------------------------------------
 # what an Atlas cannot provide
 # ---------------------------------------------------------------------------

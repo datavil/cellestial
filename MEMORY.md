@@ -40,6 +40,7 @@
 - [Feedback: Quick plots keep default fill](feedback_quick_plots_keep_default_fill.md) — `highest_expressed_genes` keeps per-gene fill; no-promotion rule not applied to convenience plots
 - [Project: Layer 0 carries the mapping](project_layer_zero_mapping.md) — Deferred `+` layers read aesthetics from layer 0; underlays (e.g. `outline=True`) must carry the main mapping with constants overriding
 - [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, detection by type name, unique string columns slow every read
+- [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
 
 
 ---
@@ -1093,6 +1094,22 @@ cytoplex `Atlas` support goes through `_AtlasContainer` in `frames/_container.py
 
 **How to apply:**
 - Never add per-column or per-embedding reads to a plot; extend `read_observations` instead.
-- `cytoplex.Atlas` is not importable in 0.1.0, so `_is_atlas` checks the type's published name.
+- `cytoplex.Atlas` is not importable yet (datavil/cytoplex#20), so `_is_atlas` checks the type's published name; switch to `isinstance` once it is.
 - Explicitly reading a stale column raises; reading the whole table leaves it out.
-- In cytoplex 0.1.0, `select` pays for a cell column holding a unique string per cell (e.g. `observation_joinid`) even when it is not requested: about 0.7 s on 200k cells, measured 2026-12-13. Drop such columns before benchmarking.
+- Slow reads on stores with a unique string column per cell are cytoplex's bug (datavil/cytoplex#18); do not work around it here, see [[feedback-cytoplex-issues]].
+- Several plots from one Atlas: share one `build_frame` through `frame=`, or `select_genes(ids).collect()`. Per-gene reads cost about 6x one joint read.
+
+## Source: feedback_cytoplex_issues.md
+
+---
+name: feedback-cytoplex-issues
+description: Problems caused by cytoplex get an issue at datavil/cytoplex, never a workaround in cellestial
+metadata:
+  type: feedback
+---
+
+When a problem seems to stem from cytoplex, open an issue at datavil/cytoplex instead of working around it in cellestial or telling users to.
+
+**Why:** cytoplex is in its infancy and by the same author; it should be fixed at the source (user, 2026-12-13).
+
+**How to apply:** confirm on cytoplex's current `main`, check `deviations.md` and existing issues first, and follow the issue format in cytoplex's AGENTS.md ("Bugs: open an issue"). See [[project-atlas-container]].

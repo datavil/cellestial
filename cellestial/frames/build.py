@@ -548,8 +548,10 @@ def build_frame(
 
     For an Atlas, variables are named by gene ID, or by symbol when the symbol
     belongs to a single gene, and their values come from the default layer.
-    Building a frame runs the plan once; call `collect()` on a plan with
-    expensive steps before making several plots from it.
+    Building a frame runs the plan once. To make several plots, build one frame
+    with every key they need and pass it to each plot as `frame`, or plot from
+    `atlas.select_genes(ids).collect()`, which runs the plan once and keeps a
+    small Atlas of those genes.
 
     Examples
     --------

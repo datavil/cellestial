@@ -70,6 +70,16 @@ atlas = cp.scan("pbmc3k.cpx").with_default_layer("log1p")
 cl.violin(atlas, key="LYZ")
 ```
 
+Every plot runs the Atlas's plan. For several plots, read once and share the frame:
+
+```python
+genes = ["LYZ", "CD14", "MS4A1"]
+frame = cl.build_frame(atlas, variable_keys=genes, include_dimensions=2)
+
+cl.umap(atlas, key="LYZ", frame=frame)
+cl.umap(atlas, key="CD14", frame=frame)
+```
+
 ## Examples
 
 ### Spatial omics

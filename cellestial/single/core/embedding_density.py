@@ -207,6 +207,7 @@ def embedding_density(
         include_dimensions=max(xy),
         metadata_columns=[group_by] if group_by is not None else [],
     )
+    levels = None if group_by is None else _category_levels(data, frame, group_by)
     frame = _drop_nonfinite_rows(frame, [x, y])
     background = frame.select(x, y)
 
@@ -225,7 +226,6 @@ def embedding_density(
                 "Keep at least one group, e.g. drop fewer groups."
             )
             raise EmptySelectionError(msg)
-        levels = _category_levels(data, group_by)
         if levels is not None:
             # Panels follow the data's category order (e.g. 2 before 10), not text order.
             present = set(frame[group_by].cast(pl.String).unique().to_list())
@@ -286,8 +286,23 @@ def _require_observation_column(data: AnnData | MuData | Atlas, column: str) -> 
     raise KeyNotFoundError(msg)
 
 
-def _category_levels(data: AnnData | MuData | Atlas, column: str) -> list[str] | None:
-    """Return the category order of a categorical cell metadata `column`, or None if it has none."""
+def _category_levels(
+    data: AnnData | MuData | Atlas, frame: pl.DataFrame, column: str
+) -> list[str] | None:
+    """
+    Return the category order of a categorical cell metadata `column`, or None if it has none.
+
+    Notes
+    -----
+    `frame` carries the order of most categoricals as a `pl.Enum`. The source is
+    read only for the ones polars holds as another type (e.g. booleans), which an
+    Atlas does not have.
+    """
+    dtype = frame.schema[column]
+    if isinstance(dtype, pl.Enum):
+        return dtype.categories.to_list()
+    if _is_atlas(data):
+        return None
     values = _container(data).observation_metadata()[column]
     if isinstance(values.dtype, CategoricalDtype):
         return [str(level) for level in values.cat.categories]
