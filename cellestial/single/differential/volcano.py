@@ -39,8 +39,8 @@ from cellestial.util.errors import (
     _unsupported_data_type,
 )
 from cellestial.util.utilities import (
-    _container,
     _is_atlas,
+    _modality_source,
 )
 
 # Default volcano palette (matches the conventional EnhancedVolcano-style look):
@@ -271,7 +271,7 @@ def volcano(
     _reject_renamed_ranking_key(geom_kwargs, "volcano")
     if not _is_atlas(data):
         # Stored analysis results live inside a single modality.
-        data = _container(data).select_modality(modality)
+        data, group_by = _modality_source(data, modality, group_by)
 
     # CHECK: thresholds and counts, before any ranking is computed
     if not 0 < pvalue_threshold <= 1:

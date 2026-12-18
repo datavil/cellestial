@@ -25,6 +25,13 @@ change. Versions absent from the list were never released.
   required for an `Atlas`. With a stored ranking it is optional, and raises when
   it is not the column the ranking was computed for.
 
+### Fixed
+- `volcano` and `volcanos` accept a prefixed MuData column
+  (`group_by="rna:leiden"`), which raised a `KeyError`.
+- A mistyped `group_by` or a failed ranking in `volcano` and `volcanos` no longer
+  erases the ranking stored on the object. A missing column raises
+  `KeyNotFoundError` with a close match.
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed

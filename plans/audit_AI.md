@@ -383,3 +383,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `_AtlasContainer.dendrogram`, `highest_expressed`, `reject_modality` | Claude Opus 5.5 |  |
 | `_ranking_source`, `_dendrogram_source`, `_check_ranked_column` (extracted from `_resolve_rank_genes_groups_args`) | Claude Opus 5.5 |  |
 | `markers`, `marker_genes`, `marker_genes_dict` (`group_by`), `volcano`, `volcanos` (Atlas branch) | Claude Opus 5.5 |  |
+| `volcano`, `_build_volcano_frame` (prefixed MuData columns, stored ranking kept when a recompute fails) | Claude Opus 5.5 |  |

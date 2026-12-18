@@ -126,7 +126,7 @@ def _build_volcano_frame(
     Raises
     ------
     KeyNotFoundError
-        If the ranking, `group`, the fields a volcano needs, or the detection
+        If `group_by`, the ranking, `group`, the fields a volcano needs, or the detection
         rates `min_fraction_expressed` needs are missing.
     InvalidArgumentError
         If `min_fraction_expressed` is set and feature names are not unique.
@@ -151,17 +151,33 @@ def _build_volcano_frame(
                 min_fraction_expressed is not None and "pts" not in data.uns.get(ranking_key, {})
             )
             if ranking_key not in data.uns or stale or lacks_detection_rates:
+                if group_by not in data.obs.columns:
+                    columns = list(data.obs.columns)
+                    hint = _close_match_hint(group_by, columns)
+                    msg = (
+                        f"`group_by={group_by!r}` is not an observation column{hint} "
+                        f"Available columns: {columns}."
+                    )
+                    raise KeyNotFoundError(msg)
                 import scanpy as sc
 
                 ranking_kwargs = dict(rank_genes_kwargs or {})
                 if min_fraction_expressed is not None:
                     ranking_kwargs["pts"] = True
-                sc.tl.rank_genes_groups(
-                    data,
-                    groupby=group_by,
-                    key_added=ranking_key,
-                    **ranking_kwargs,
-                )
+                # scanpy clears the stored ranking before computing, so put it back on failure.
+                stored = data.uns.get(ranking_key)
+                try:
+                    sc.tl.rank_genes_groups(
+                        data,
+                        groupby=group_by,
+                        key_added=ranking_key,
+                        **ranking_kwargs,
+                    )
+                except BaseException:
+                    data.uns.pop(ranking_key, None)
+                    if stored is not None:
+                        data.uns[ranking_key] = stored
+                    raise
         # CHECK: differential expression results exist
         if ranking_key not in data.uns:
             hint = _close_match_hint(ranking_key, list(data.uns))
