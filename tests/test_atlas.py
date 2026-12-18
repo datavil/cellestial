@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+import scanpy as sc
 from anndata import AnnData
 from ggrust import aes
 from polars.testing import assert_frame_equal
@@ -320,25 +321,197 @@ def test_one_read_serves_several_plots(atlas, share):
 
 
 # ---------------------------------------------------------------------------
-# what an Atlas cannot provide
+# results computed on request
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(scope="module")
+def ranked(adata):
+    """The source object with its ranking and dendrogram computed by scanpy."""
+    source = adata.copy()
+    source.uns = {}
+    source.raw = None
+    sc.tl.rank_genes_groups(source, GROUP, method="t-test", pts=True)
+    return source
+
+
+RANKED_PLOTS = {
+    "markers": lambda data, **by: cl.markers(data, n_genes=8, **by),
+    "markers_groups": lambda data, **by: cl.markers(data, groups=["Monocytes", "B Cells"], **by),
+    "volcano": lambda data, **by: cl.volcano(data, "B Cells", **by),
+    "volcano_fraction": lambda data, **by: cl.volcano(
+        data, "B Cells", min_fraction_expressed=0.25, nonsignificant_subsample=None, **by
+    ),
+    "volcanos": lambda data, **by: cl.volcanos(
+        data, ["B Cells", "Monocytes"], min_fraction_expressed=0.1, **by
+    ),
+    "dotplot": lambda data, **by: cl.dotplot(data, markers=True, n_genes=3, **by),
+    "heatmap": lambda data, **by: cl.heatmap(data, markers=True, n_genes=3, aggregate=True, **by),
+    "matrixplot": lambda data, **by: cl.matrixplot(data, markers=True, n_genes=3, **by),
+    "stacked_violin": lambda data, **by: cl.stacked_violin(data, markers=True, n_genes=2, **by),
+    "tracksplot": lambda data, **by: cl.tracksplot(data, markers=True, n_genes=2, **by),
+}
+
+
+@pytest.mark.parametrize("name", RANKED_PLOTS)
+def test_ranked_plot_matches_source(atlas, ranked, name):
+    plotted = _plotted_frames(RANKED_PLOTS[name](atlas, group_by=GROUP))
+    expected = _plotted_frames(RANKED_PLOTS[name](ranked))
+    assert len(plotted) == len(expected) > 0
+    # scipy rounds p-values below 1e-307 to zero and cytoplex does not, which moves the
+    # height those points are drawn at.
+    clip = pl.col("^negative_log_pvalue$").clip(upper_bound=300)
+    for frame, expected_frame in zip(plotted, expected, strict=True):
+        assert_frame_equal(
+            frame.with_columns(clip),
+            expected_frame.with_columns(clip),
+            check_row_order=False,
+            abs_tol=2e-3,
+            rel_tol=1e-3,
+        )
+
+
+def test_marker_genes_match_source(atlas, ranked):
+    options = {"groups": ["B Cells", "Monocytes"], "n_genes": 6}
+    expected = cl.marker_genes_dict(ranked, **options)
+    assert cl.marker_genes_dict(atlas, group_by=GROUP, **options) == expected
+    assert cl.marker_genes(atlas, group_by=GROUP, **options) == cl.marker_genes(ranked, **options)
+
+
+def test_volcanos_rank_once(atlas, monkeypatch):
+    calls = []
+    ranking = _AtlasContainer.ranking
+
+    def count(self, *args, **kwargs):
+        calls.append(args)
+        return ranking(self, *args, **kwargs)
+
+    monkeypatch.setattr(_AtlasContainer, "ranking", count)
+    cl.volcanos(atlas, ["B Cells", "Monocytes"], group_by=GROUP)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("plot", ["dotplot", "heatmap", "stacked_violin", "tracksplot"])
+def test_dendrogram_matches_source(atlas, ranked, plot):
+    options = {"keys": GENES, "group_by": GROUP, "dendrogram": True}
+    if plot == "heatmap":
+        options["aggregate"] = True
+    plotted = _plotted_frames(getattr(cl, plot)(atlas, **options))
+    expected = _plotted_frames(getattr(cl, plot)(ranked, **options))
+    for frame, expected_frame in zip(plotted, expected, strict=True):
+        assert_frame_equal(frame, expected_frame, abs_tol=1e-4)
+
+
+def test_highest_expressed_genes_match_source(atlas, ranked):
+    plotted = cl.highest_expressed_genes(atlas, n=12).data
+    expected = cl.highest_expressed_genes(ranked, n=12).data
+    assert plotted["variable"].unique(maintain_order=True).to_list() == (
+        expected["variable"].unique(maintain_order=True).to_list()
+    )
+    assert_frame_equal(plotted, expected, check_dtypes=False, abs_tol=1e-3)
+
+
+def test_ranking_names_genes_by_unique_symbol(small_source, tmp_path):
+    """Symbols name the genes unless repeated, missing, or another gene's ID."""
+    small_source.obs["group"] = ["b", "a", "a", "b"]
+    small_source.var.loc["G5", "symbol"] = ""
+    small_source.write_h5ad(tmp_path / "small.h5ad")
+    plan = cytoplex.scan(tmp_path / "small.h5ad").with_default_layer("counts")
+    names = cl.marker_genes(plan, group_by="group", groups=["b"], n_genes=5)
+    assert sorted(names) == ["CD14", "G2", "G3", "G4", "G5"]
+    cl.build_frame(plan, axis=0, variable_keys=names)
+
+
+def test_group_too_small_to_rank(small):
+    with pytest.raises(InvalidArgumentError, match="only one cell"):
+        cl.markers(small, group_by="group")
+
+
+def test_ranking_by_integer_groups(atlas):
+    """A group of an integer column is named by its text, also for detection rates."""
+    numbers = np.arange(atlas.count_cells()) % 3
+    frame = pl.DataFrame({"cell_id": atlas.cell_ids(), "number": numbers})
+    plan = atlas.join_cells(frame, on="cell_id")
+    plot = cl.volcano(plan, "2", group_by="number", min_fraction_expressed=0.1)
+    assert 0 < plot.data.height < atlas.count_genes()
+
+
+def test_detection_rates_of_boolean_groups(atlas):
+    first = np.arange(atlas.count_cells()) % 2 == 0
+    frame = pl.DataFrame({"cell_id": atlas.cell_ids(), "first": first})
+    plan = atlas.join_cells(frame, on="cell_id")
+    plot = cl.volcano(plan, "true", group_by="first", min_fraction_expressed=0.1)
+    assert plot.data.height > 0
+
+
+def test_dendrogram_of_one_group(atlas):
+    plan = atlas.filter(cell_column(GROUP) == "B Cells")
+    with pytest.raises(InvalidArgumentError, match="two groups"):
+        cl.dotplot(plan, GENES, group_by=GROUP, dendrogram=True)
+
+
+def test_filtered_groups_leave_the_dendrogram(atlas):
+    plan = atlas.filter(cell_column(GROUP) != "B Cells")
+    plot = cl.dotplot(plan, GENES, group_by=GROUP, dendrogram=True)
+    assert "B Cells" not in plot.data[GROUP].cast(pl.String).to_list()
+
+
 @pytest.mark.parametrize(
-    "plot",
+    ("plot", "error", "message"),
     [
-        lambda data: cl.markers(data),
-        lambda data: cl.volcano(data, group="a"),
-        lambda data: cl.elbow(data),
-        lambda data: cl.highest_expressed_genes(data),
-        lambda data: cl.marker_genes(data),
-        lambda data: cl.dotplot(data, GENES, group_by=GROUP, dendrogram=True),
-        lambda data: cl.heatmap(data, markers=True),
+        (lambda data: cl.markers(data), InvalidArgumentError, "group_by"),
+        (lambda data: cl.volcano(data, "B Cells"), InvalidArgumentError, "group_by"),
+        (lambda data: cl.volcanos(data, ["B Cells"]), InvalidArgumentError, "group_by"),
+        (lambda data: cl.marker_genes(data), InvalidArgumentError, "group_by"),
+        (lambda data: cl.heatmap(data, markers=True), InvalidArgumentError, "group_by"),
+        (lambda data: cl.markers(data, group_by="cell_type_lvl"), KeyNotFoundError, GROUP),
+        (lambda data: cl.markers(data, group_by=GROUP, modality="rna"), KeyNotFoundError, "modal"),
+        (lambda data: cl.markers(data, group_by=GROUP, groups=["no"]), KeyNotFoundError, "no"),
+        (lambda data: cl.volcano(data, "no", group_by=GROUP), KeyNotFoundError, "Available"),
+        (
+            lambda data: cl.volcano(
+                data, "B Cells", group_by=GROUP, rank_genes_kwargs={"layer": "no"}
+            ),
+            InvalidArgumentError,
+            "cannot rank",
+        ),
+        (
+            lambda data: cl.volcano(
+                data, "B Cells", group_by=GROUP, rank_genes_kwargs={"use_raw": False}
+            ),
+            InvalidArgumentError,
+            "use_raw",
+        ),
+        (lambda data: cl.highest_expressed_genes(data, n=10**6), InvalidArgumentError, "only"),
+        (
+            lambda data: cl.dotplot(
+                data, GENES, group_by=GROUP, dendrogram=True, dendrogram_key="stored"
+            ),
+            KeyNotFoundError,
+            "dendrogram_key",
+        ),
     ],
 )
-def test_stored_results_point_to_the_conversion(atlas, plot):
-    with pytest.raises(UnsupportedDataTypeError, match="to_anndata"):
+def test_computed_result_errors(atlas, plot, error, message):
+    with pytest.raises(error, match=message):
         plot(atlas)
+
+
+def test_dendrogram_needs_a_pca(small):
+    with pytest.raises(KeyNotFoundError, match="X_pca"):
+        cl.dotplot(small, ["CD14"], group_by="group", dendrogram=True)
+
+
+def test_stored_ranking_checks_group_by(ranked):
+    assert cl.marker_genes(ranked, group_by=GROUP) == cl.marker_genes(ranked)
+    for function in (cl.markers, cl.marker_genes):
+        with pytest.raises(InvalidArgumentError, match="does not match"):
+            function(ranked, group_by="sample")
+
+
+def test_elbow_points_to_the_conversion(atlas):
+    with pytest.raises(UnsupportedDataTypeError, match="to_anndata"):
+        cl.elbow(atlas)
 
 
 def test_unsupported_data_names_atlas():

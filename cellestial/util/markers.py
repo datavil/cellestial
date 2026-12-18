@@ -3,6 +3,7 @@ from __future__ import annotations
 __lazy_modules__ = ["anndata", "mudata"]
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from anndata import AnnData
 from mudata import MuData
@@ -15,11 +16,15 @@ from cellestial.util.errors import (
     _ranking_not_found_message,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import _check_ranked_column, _ranking_source
+
+if TYPE_CHECKING:
+    from cytoplex import Atlas
 
 
 def _marker_names_per_group(
     data: AnnData,
+    group_by: str | None,
     groups: Sequence[str] | None,
     *,
     ranking_key: str,
@@ -55,6 +60,10 @@ def _marker_names_per_group(
                 "or compute a ranking first."
             )
             raise KeyNotFoundError(msg)
+
+        if group_by is not None:
+            ranked_by = record["params"]["groupby"]
+            _check_ranked_column(group_by, ranked_by, ranking_key=ranking_key)
 
         names = record["names"]
         available_groups = list(names.dtype.names)
@@ -93,8 +102,9 @@ def _marker_names_per_group(
 
 
 def marker_genes(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     *,
+    group_by: str | None = None,
     groups: Sequence[str] | None = None,
     modality: str | None = None,
     ranking_key: str = "rank_genes_groups",
@@ -105,9 +115,13 @@ def marker_genes(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object holding the precomputed differential
-        expression ranking.
+        expression ranking, or an Atlas to rank.
+    group_by : str | None, default=None
+        Observation column to rank the genes by. Required for an Atlas, which
+        stores no ranking. With a stored ranking it can be omitted, and must be
+        the column the ranking was computed for.
     groups : Sequence[str] | None, default=None
         Subset of groups to pull markers from, in order. `None` keeps all
         groups in their stored order.
@@ -149,6 +163,10 @@ def marker_genes(
     Reads only the gene names, not their scores; use `markers` to plot the
     ranking itself. Use `marker_genes_dict` to keep the per-group grouping.
 
+    An Atlas ranks its genes on each call, from the layer its latest step wrote
+    or else its default layer. Genes are named by symbol when the symbol belongs
+    to one gene, else by ID.
+
     Examples
     --------
     Color a UMAP grid by the top markers of a single group.
@@ -175,7 +193,7 @@ def marker_genes(
         cl.heatmap(data, keys=cl.marker_genes(data, n_genes=3), group_by="louvain")
     """
     per_group = _marker_names_per_group(
-        _container(data).select_modality(modality),
+        *_ranking_source(data, modality, group_by, ranking_key=ranking_key),
         groups,
         ranking_key=ranking_key,
         n_genes=n_genes,
@@ -196,8 +214,9 @@ def marker_genes(
 
 
 def marker_genes_dict(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     *,
+    group_by: str | None = None,
     groups: Sequence[str] | None = None,
     modality: str | None = None,
     ranking_key: str = "rank_genes_groups",
@@ -208,9 +227,13 @@ def marker_genes_dict(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object holding the precomputed differential
-        expression ranking.
+        expression ranking, or an Atlas to rank.
+    group_by : str | None, default=None
+        Observation column to rank the genes by. Required for an Atlas, which
+        stores no ranking. With a stored ranking it can be omitted, and must be
+        the column the ranking was computed for.
     groups : Sequence[str] | None, default=None
         Subset of groups to pull markers from, in order. `None` keeps all
         groups in their stored order.
@@ -251,6 +274,10 @@ def marker_genes_dict(
     Reads only the gene names, not their scores; use `markers` to plot the
     ranking itself. Use `marker_genes` for a flat, de-duplicated list.
 
+    An Atlas ranks its genes on each call, from the layer its latest step wrote
+    or else its default layer. Genes are named by symbol when the symbol belongs
+    to one gene, else by ID.
+
     Examples
     --------
     Inspect the top markers of each group.
@@ -266,7 +293,7 @@ def marker_genes_dict(
         cl.marker_genes_dict(data, n_genes=3)
     """
     return _marker_names_per_group(
-        _container(data).select_modality(modality),
+        *_ranking_source(data, modality, group_by, ranking_key=ranking_key),
         groups,
         ranking_key=ranking_key,
         n_genes=n_genes,

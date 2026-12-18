@@ -29,7 +29,7 @@ from cellestial.util.errors import (
 
 if TYPE_CHECKING:
     from anndata import AnnData
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
     from mudata import MuData
 

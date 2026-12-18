@@ -35,17 +35,20 @@ from cellestial.util.errors import (
     _unsupported_data_type,
 )
 from cellestial.util.utilities import (
-    _container,
+    _check_ranked_column,
     _is_atlas,
+    _ranking_source,
 )
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
 
 
 def markers(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     *,
+    group_by: str | None = None,
     groups: Sequence[str] | None = None,
     modality: str | None = None,
     ranking_key: str = "rank_genes_groups",
@@ -88,9 +91,13 @@ def markers(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object holding the precomputed differential
-        expression ranking.
+        expression ranking, or an Atlas to rank.
+    group_by : str | None, default=None
+        Observation column to rank the genes by. Required for an Atlas, which
+        stores no ranking. With a stored ranking it can be omitted, and must be
+        the column the ranking was computed for.
     groups : Sequence[str] | None, default=None
         Subset of groups to plot, one panel per group. `None` keeps all
         groups in their stored order.
@@ -231,9 +238,6 @@ def markers(
     if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
         raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_renamed_ranking_key(geom_kwargs, "markers")
-    # Stored analysis results live inside a single modality.
-    data = _container(data).select_modality(modality)
-
     if groups is not None and (not isinstance(groups, Sequence) or isinstance(groups, str)):
         received = (
             f"the string {groups!r}" if isinstance(groups, str) else f"`{type(groups).__name__}`"
@@ -248,9 +252,12 @@ def markers(
         msg = f"`ncol` must be >= 1 or None, got {ncol}. Pass None to put every panel in one row."
         raise InvalidArgumentError(msg)
 
+    # Stored analysis results live inside a single modality.
+    results, local_group_by = _ranking_source(data, modality, group_by, ranking_key=ranking_key)
+
     # BUILD: long-form frame via the helper
-    frame, selected_groups, _ = _build_markers_frame(
-        data=data,
+    frame, selected_groups, ranked_by = _build_markers_frame(
+        data=results,
         ranking_key=ranking_key,
         n_genes=n_genes,
         groups=groups,
@@ -259,6 +266,7 @@ def markers(
         rank_column=rank_column,
         group_column=group_column,
     )
+    _check_ranked_column(local_group_by, ranked_by, ranking_key=ranking_key)
     # Fewer groups than columns would leave the extra columns blank.
     if ncol is not None:
         ncol = min(ncol, len(selected_groups))

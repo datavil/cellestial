@@ -37,7 +37,7 @@ from cellestial.util.utilities import _container, _is_atlas
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 

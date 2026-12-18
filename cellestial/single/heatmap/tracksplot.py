@@ -43,14 +43,15 @@ from cellestial.util.errors import (
 )
 from cellestial.util.utilities import (
     _container_column,
+    _dendrogram_source,
     _is_atlas,
-    _modality_source,
+    _ranking_source,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, LayerSpec, PlotSpec
 
 # Track geometry in y data units: track `i` (top to bottom) spans
@@ -253,7 +254,9 @@ def tracksplot(
 
     _check_markers_flag(markers)
     if markers:
-        results, local_group_by = _modality_source(data, modality, group_by)
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
         keys, group_by = _resolve_rank_genes_groups_args(
             results,
             ranking_key=ranking_key,
@@ -288,7 +291,8 @@ def tracksplot(
     # ORDER: groups left to right
     if dendrogram:
         group_order, paths = _get_dendrogram(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         _check_dendrogram_groups(
             group_order,

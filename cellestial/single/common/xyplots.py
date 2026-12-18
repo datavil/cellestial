@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
     from mudata import MuData
 

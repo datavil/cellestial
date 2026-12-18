@@ -10,16 +10,20 @@ change. Versions absent from the list were never released.
 ## [Unreleased]
 
 ### Added
-- cytoplex `Atlas` support. `build_frame` and the plots that read cell metadata,
-  genes or embeddings (dimensional, distribution, scatter, bar and heatmap
-  families, `xyplot`, `blend`, `embedding_density`, `ridge`,
-  `annotated_heatmap`) accept an `Atlas` directly. Genes are named by ID, or by
-  symbol when the symbol belongs to one gene, and values come from the default
-  layer. Each frame reads only the requested columns, in a single run of the
-  plan. Plots that need stored results or the whole matrix (`markers`,
-  `volcano`, `elbow`, `highest_expressed_genes`, `marker_genes`, and the
-  `dendrogram` / `markers` options) raise an error naming the conversion,
-  `data.to_anndata(var_names='symbol')`.
+- cytoplex `Atlas` support (cytoplex 0.2 or later). `build_frame` and the plots
+  accept an `Atlas` directly. Genes are named by ID, or by symbol when the symbol
+  belongs to one gene, and values come from the default layer. Each frame reads
+  only the requested columns, in a single run of the plan.
+- An `Atlas` stores no analysis results, so they are computed on each call:
+  `markers`, `volcano(s)`, `marker_genes`, `marker_genes_dict` and the `markers`
+  option rank the genes by `group_by`, the `dendrogram` option clusters the
+  groups by the embedding `X_pca`, and `highest_expressed_genes` reads only the
+  genes it draws. `elbow` still needs a conversion,
+  `data.to_anndata(var_names='symbol')`: cytoplex does not expose the variance of
+  a PCA (datavil/cytoplex#47).
+- `markers`, `marker_genes` and `marker_genes_dict` take `group_by`. It is
+  required for an `Atlas`. With a stored ranking it is optional, and raises when
+  it is not the column the ranking was computed for.
 
 ## [1.0.2] - 2026-12-04
 

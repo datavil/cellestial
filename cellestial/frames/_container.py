@@ -2,7 +2,7 @@ from __future__ import annotations
 
 __lazy_modules__ = ["anndata", "mudata", "numpy", "pandas", "scipy.sparse"]
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -14,6 +14,7 @@ from scipy.sparse import issparse
 from cellestial.util.errors import (
     AmbiguousColumnError,
     AmbiguousVariableError,
+    InvalidArgumentError,
     KeyNotFoundError,
     UnsupportedDataTypeError,
     VariableNotFoundError,
@@ -23,9 +24,9 @@ from cellestial.util.errors import (
 from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from numpy.typing import NDArray
 
 
@@ -564,20 +565,251 @@ class _AtlasContainer(_Container):
 
     def select_modality(self, modality: str | None) -> AnnData:
         """
-        Reject plots that read stored analysis results or the whole matrix.
+        Reject plots that read analysis results an Atlas does not provide.
 
         Raises
         ------
         UnsupportedDataTypeError
-            Always: an Atlas holds neither.
+            Always: an Atlas does not provide the variance of its PCA.
         """
+        self.reject_modality(modality)
         msg = (
-            "An `Atlas` stores no analysis results (gene rankings, PCA variance, dendrograms) "
-            "and is not loaded whole, which this plot or option needs. Convert it first with "
-            "`data = data.to_anndata(var_names='symbol')` and compute the results on that, or "
-            "turn the option off (e.g. `dendrogram=False`, `markers=False`, no `modality`)."
+            "An `Atlas` does not provide the variance of its principal components, which this "
+            "plot needs. Convert it first with `data = data.to_anndata(var_names='symbol')` and "
+            "compute the PCA on that."
         )
         raise UnsupportedDataTypeError(msg)
+
+    def reject_modality(self, modality: str | None) -> None:
+        """
+        Reject a `modality`: an Atlas has none.
+
+        Raises
+        ------
+        KeyNotFoundError
+            If a modality is requested.
+        """
+        if modality is not None:
+            msg = f"`modality={modality!r}` was given but an `Atlas` has no modalities. Drop the argument."
+            raise KeyNotFoundError(msg)
+
+    def _require_observation_column(self, column: str) -> None:
+        """Raise `KeyNotFoundError` when `column` is not an observation column."""
+        columns = self.observation_columns()
+        if column not in columns:
+            hint = _did_you_mean(column, columns)
+            msg = f"`group_by={column!r}` is not an observation column of the `Atlas`."
+            raise KeyNotFoundError(
+                f"{msg} {hint}" if hint else f"{msg} Available: {list(columns)}."
+            )
+
+    def _display_names(self) -> dict[str, str]:
+        """Return the name of each gene ID: its symbol when that names this gene only, or the ID."""
+        table = self._variables()
+        identifiers = set(table["id"])
+        counts = table["symbol"].value_counts()
+        repeated = set(counts.filter(pl.col("count") > 1)["symbol"])
+        return {
+            identifier: identifier
+            if not symbol or symbol in repeated or symbol in identifiers
+            else symbol
+            for identifier, symbol in table.iter_rows()
+        }
+
+    def ranking(
+        self,
+        group_by: str | None,
+        *,
+        modality: str | None = None,
+        ranking_key: str = "rank_genes_groups",
+        detection_rates_of: Sequence[str] = (),
+        options: Mapping[str, Any] | None = None,
+    ) -> AnnData:
+        """
+        Rank the genes of each group and return the result as a stored ranking.
+
+        Parameters
+        ----------
+        group_by : str | None
+            Observation column whose values are the groups.
+        modality : str | None, default=None
+            Rejected, an Atlas has no modalities.
+        ranking_key : str, default='rank_genes_groups'
+            Key to store the ranking under.
+        detection_rates_of : Sequence[str], default=()
+            Groups to add detection rates for (the fraction of a group's cells
+            with a non-zero value), in one more run of the plan for each.
+        options : Mapping[str, Any] | None, default=None
+            Arguments of the Atlas's own ranking.
+
+        Returns
+        -------
+        AnnData
+            An object without cells that holds only the ranking.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If `group_by` is missing, or the Atlas refuses the ranking.
+        KeyNotFoundError
+            If `group_by` is not an observation column.
+
+        Notes
+        -----
+        Genes are named by symbol when the symbol belongs to one gene, else by ID.
+        """
+        from cytoplex.errors import CytoplexError
+
+        self.reject_modality(modality)
+        if group_by is None:
+            msg = (
+                "An `Atlas` stores no gene ranking, so the genes are ranked on request. "
+                f"Pass the column to rank by as `group_by`, one of: {list(self.observation_columns())}."
+            )
+            raise InvalidArgumentError(msg)
+        self._require_observation_column(group_by)
+        options = dict(options or {})
+        try:
+            ranked = self._data.rank_genes_groups(group_by, **options).collect()
+        # Polars wraps an error raised while the ranking runs in its own. A `TypeError`
+        # is an argument the Atlas's ranking does not take.
+        except (CytoplexError, pl.exceptions.ComputeError, TypeError) as error:
+            msg = f"The `Atlas` cannot rank genes by `{group_by}`: {error}"
+            raise InvalidArgumentError(msg) from error
+
+        display_names = self._display_names()
+        ranked = ranked.with_columns(
+            pl.col("group").cast(pl.String),
+            pl.col("gene_id").replace_strict(display_names, return_dtype=pl.String).alias("name"),
+        )
+        groups = ranked["group"].unique(maintain_order=True).to_list()
+        parts = [ranked.filter(pl.col("group") == group) for group in groups]
+        record: dict[str, Any] = {"params": {"groupby": group_by, **options}}
+        for field, column, dtype in (
+            ("names", "name", object),
+            ("scores", "statistic", np.float64),
+            ("logfoldchanges", "log_fold_change", np.float64),
+            ("pvals", "p_value", np.float64),
+            ("pvals_adj", "adjusted_p_value", np.float64),
+        ):
+            record[field] = np.rec.fromarrays(
+                [part[column].to_numpy() for part in parts],
+                dtype=[(group, dtype) for group in groups],
+            )
+        if detection_rates_of:
+            record["pts"] = pd.DataFrame(
+                {
+                    group: self._detection_rates(group_by, group, layer=options.get("layer"))
+                    for group in detection_rates_of
+                    if group in groups
+                }
+            ).rename(index=display_names)
+        return AnnData(uns={ranking_key: record})
+
+    def _detection_rates(self, group_by: str, group: str, *, layer: str | None) -> pd.Series:
+        """Return the fraction of the cells of `group` in which each gene ID is non-zero."""
+        from cytoplex import cell_column, qc
+
+        # Compare with the stored value: `group` is its text form (e.g. "1" of an integer column).
+        values = self._data.pull(group_by).unique().drop_nulls().to_list()
+        # A boolean is named in lower case.
+        value = next(value for value in values if group in (str(value), str(value).lower()))
+        cells = self._data.filter(cell_column(group_by) == value)
+        genes = cells.with_genes(cellestial_detected=qc.cells_detected(layer=layer)).genes
+        table = genes.to_polars()
+        fractions = table["cellestial_detected"] / cells.count_cells()
+        return pd.Series(fractions.to_numpy(), index=table["gene_id"].to_list())
+
+    def dendrogram(
+        self, group_by: str, *, modality: str | None = None, use_key: str | None = None
+    ) -> AnnData:
+        """
+        Cluster the groups by their mean PCA position and return the stored dendrogram.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If fewer than two groups have cells.
+        KeyNotFoundError
+            If `use_key` names a stored dendrogram, `group_by` is not an
+            observation column, or the Atlas has no `X_pca` embedding.
+
+        Notes
+        -----
+        Equals the dendrogram computed for an object with the same PCA. Cells
+        without a group and groups without cells are left out.
+        """
+        self.reject_modality(modality)
+        if use_key is not None:
+            msg = (
+                f"`dendrogram_key={use_key!r}` was given but an `Atlas` stores no dendrograms. "
+                "Drop the argument to compute one."
+            )
+            raise KeyNotFoundError(msg)
+        self._require_observation_column(group_by)
+        widths = self.observation_embedding_widths()
+        if "X_pca" not in widths:
+            msg = (
+                "A dendrogram is computed from the PCA, but the `Atlas` has no embedding named "
+                f"`X_pca` (it has {list(widths)}). Add one with `data.pca(seed=0)` or "
+                "`data.with_embedding('X_pca', values)`, or set `dendrogram=False`."
+            )
+            raise KeyNotFoundError(msg)
+        import scanpy as sc
+
+        _, groups, *components = self.read_observations(
+            [group_by], [("X_pca", index) for index in range(widths["X_pca"])]
+        )
+        present = groups.is_not_null()
+        labels = groups.filter(present)
+        if not isinstance(labels.dtype, pl.Enum):
+            order = labels.unique().sort().cast(pl.String).to_list()
+            labels = labels.cast(pl.String).cast(pl.Enum(order))
+        if labels.n_unique() < 2:
+            msg = (
+                f"A dendrogram needs at least two groups, but `{group_by}` has "
+                f"{labels.n_unique()} with cells. Set `dendrogram=False`."
+            )
+            raise InvalidArgumentError(msg)
+        observations = pd.DataFrame({group_by: labels.to_pandas().cat.remove_unused_categories()})
+        observations.index = observations.index.astype(str)
+        holder = AnnData(obs=observations)
+        holder.obsm["X_pca"] = pl.DataFrame(components).filter(present).to_numpy()
+        sc.tl.dendrogram(holder, groupby=group_by, use_rep="X_pca")
+        return holder
+
+    def highest_expressed(self, n: int) -> pl.DataFrame:
+        """
+        Return the percentage of each cell's total in the `n` genes with the highest mean percentage.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If `n` exceeds the number of genes, or the Atlas cannot compute the percentages.
+
+        Notes
+        -----
+        Genes are in descending order of their mean, named as in `ranking`.
+        """
+        from cytoplex import qc
+        from cytoplex.errors import CytoplexError
+
+        available = self._data.count_genes()
+        if n > available:
+            msg = f"Requested n={n} genes, but only {available} genes available in data."
+            raise InvalidArgumentError(msg)
+        layer = "cellestial_percentage"
+        try:
+            percentages = self._data.normalize_total(100, into=layer)
+            table = percentages.with_genes(
+                cellestial_mean=qc.gene_mean_counts(layer=layer)
+            ).genes.to_polars()
+            top = np.argsort(table["cellestial_mean"].to_numpy())[::-1][:n]
+            frame = percentages.pull_genes(table["gene_id"][top].to_list(), layer=layer)
+        except CytoplexError as error:
+            msg = f"The `Atlas` cannot compute the percentage of each gene: {error}"
+            raise InvalidArgumentError(msg) from error
+        return frame.drop("cell_id").rename(self._display_names(), strict=False)
 
     def _embedding_widths(self, axis: str) -> dict[str, int]:
         return {

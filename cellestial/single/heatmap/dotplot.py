@@ -59,14 +59,15 @@ from cellestial.util.errors import (
 )
 from cellestial.util.utilities import (
     _container_column,
+    _dendrogram_source,
     _is_atlas,
-    _modality_source,
+    _ranking_source,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 _DOT_SIZE_MAX = 0.8  # diameter of a 100% dot as a fraction of the cell width
@@ -255,6 +256,10 @@ def dotplot(
     result in `data.uns`. This mutates the input `AnnData`. Precompute the
     dendrogram under `dendrogram_key` to avoid mutation during plotting.
 
+    An Atlas stores neither, so both are computed on each call: `markers` ranks
+    the genes by `group_by`, which it then requires, and `dendrogram` clusters
+    the groups by their mean position in the embedding `X_pca`.
+
     Examples
     --------
     A simple dotplot.
@@ -322,7 +327,9 @@ def dotplot(
 
     _check_markers_flag(markers)
     if markers:
-        results, local_group_by = _modality_source(data, modality, group_by)
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
         keys, group_by = _resolve_rank_genes_groups_args(
             results,
             ranking_key=ranking_key,
@@ -406,7 +413,8 @@ def dotplot(
     # DETERMINE: y order of groups
     if dendrogram:
         tree = _get_dendrogram_tree(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         y_order_groups = list(tree.ordered_labels)
         _check_dendrogram_groups(

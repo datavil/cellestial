@@ -2,7 +2,7 @@ from __future__ import annotations
 
 __lazy_modules__ = ["anndata", "numpy", "scipy.sparse"]
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
@@ -10,16 +10,21 @@ from anndata import AnnData
 from polars import DataFrame
 from scipy.sparse import issparse
 
+from cellestial.frames._container import _AtlasContainer
 from cellestial.util.errors import (
     InvalidArgumentError,
     KeyNotFoundError,
     UnsupportedDataTypeError,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
+
+if TYPE_CHECKING:
+    from cytoplex import Atlas
 
 
 def _highest_expressed_genes_frame(
-    data: AnnData,
+    data: AnnData | Atlas,
     n: int = 10,
 ) -> DataFrame:
     """Get the top n highest expressed genes by mean percentage across all cells."""
@@ -62,6 +67,8 @@ def _highest_expressed_genes_frame(
 
         # BUILD: polars frame keyed by gene name
         frame = pl.DataFrame({gene: X_top_normalized[:, i] for i, gene in enumerate(genes)})
+    elif _is_atlas(data):
+        frame = _AtlasContainer(data).highest_expressed(n)
     else:
         raise _unsupported_data_type(data, AnnData)
 

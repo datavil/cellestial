@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     import pandas as pd
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from polars import DataFrame
     from spatialdata import SpatialData
 

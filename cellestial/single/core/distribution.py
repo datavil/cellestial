@@ -15,7 +15,7 @@ from cellestial.util import _reject_sequence_key
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 

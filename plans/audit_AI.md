@@ -379,3 +379,7 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `_select_metadata_columns`, `_dimension_count` (extracted from the two frame builders, behavior unchanged) | Claude Opus 5.5 |  |
 | `_Container.observation_embedding_widths`, `_resolve_dimension_prefix` and `_observation_embeddings_cover` (read widths without loading embeddings) | Claude Opus 5.5 |  |
 | `embedding_density`, `_category_levels` (category order from the frame, no second read) | Claude Opus 5.5 |  |
+| `_AtlasContainer.ranking`, `_detection_rates`, `_display_names` (cytoplex ranking returned in the stored layout) | Claude Opus 5.5 |  |
+| `_AtlasContainer.dendrogram`, `highest_expressed`, `reject_modality` | Claude Opus 5.5 |  |
+| `_ranking_source`, `_dendrogram_source`, `_check_ranked_column` (extracted from `_resolve_rank_genes_groups_args`) | Claude Opus 5.5 |  |
+| `markers`, `marker_genes`, `marker_genes_dict` (`group_by`), `volcano`, `volcanos` (Atlas branch) | Claude Opus 5.5 |  |

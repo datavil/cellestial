@@ -44,7 +44,7 @@ from cellestial.util.errors import (
 )
 
 if TYPE_CHECKING:
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from spatialdata import SpatialData
     from typing_extensions import TypeIs
 
@@ -89,12 +89,12 @@ def _is_atlas(data: object) -> TypeIs[Atlas]:
 
     Notes
     -----
-    cytoplex does not export the class yet (datavil/cytoplex#20), so the check
-    reads the name the class publishes, `cytoplex.Atlas`. Replace it with an
-    `isinstance` check once it does.
+    cytoplex is optional. An Atlas cannot exist unless its module is already
+    imported, so the check reads `sys.modules` instead of importing it.
+    cytoplex before 0.2 does not export the class and is not supported.
     """
-    cls = type(data)
-    return cls.__module__ == "cytoplex" and cls.__name__ == "Atlas"
+    atlas = getattr(sys.modules.get("cytoplex"), "Atlas", None)
+    return atlas is not None and isinstance(data, atlas)
 
 
 @overload
@@ -126,6 +126,63 @@ def _modality_source(
     if group_by is None:
         return holder, None
     return holder, container.modality_column(modality, group_by)
+
+
+def _ranking_source(
+    data: AnnData | MuData | Atlas,
+    modality: str | None,
+    group_by: str | None,
+    *,
+    ranking_key: str,
+) -> tuple[AnnData, str | None]:
+    """
+    Return the data object holding a ranking, and `group_by` as it names it.
+
+    Notes
+    -----
+    An Atlas stores no ranking, so the genes are ranked by `group_by` here.
+    """
+    if _is_atlas(data):
+        from cellestial.frames._container import _AtlasContainer
+
+        return _AtlasContainer(data).ranking(
+            group_by, modality=modality, ranking_key=ranking_key
+        ), group_by
+    return _modality_source(data, modality, group_by)
+
+
+def _dendrogram_source(
+    data: AnnData | MuData | Atlas,
+    modality: str | None,
+    group_by: str,
+    *,
+    use_key: str | None,
+) -> tuple[AnnData, str]:
+    """
+    Return the data object a dendrogram is read or computed from, and `group_by` as it names it.
+
+    Notes
+    -----
+    An Atlas stores no dendrogram, so it is computed from its PCA embedding here.
+    """
+    if _is_atlas(data):
+        from cellestial.frames._container import _AtlasContainer
+
+        return _AtlasContainer(data).dendrogram(
+            group_by, modality=modality, use_key=use_key
+        ), group_by
+    return _modality_source(data, modality, group_by)
+
+
+def _check_ranked_column(group_by: str | None, ranked_by: object, *, ranking_key: str) -> None:
+    """Raise when a given `group_by` is not the column a stored ranking was computed for."""
+    if group_by is not None and group_by != ranked_by:
+        msg = (
+            f"`group_by={group_by!r}` does not match the value used when "
+            f"the ranking `{ranking_key}` was computed ({ranked_by!r}). "
+            "Omit `group_by` to inherit it, or recompute the ranking for the desired column."
+        )
+        raise InvalidArgumentError(msg)
 
 
 def _container_column(data: AnnData | MuData | Atlas, modality: str | None, group_by: str) -> str:

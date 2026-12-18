@@ -39,7 +39,7 @@
 - [Project: build_frame categoricals are pl.Enum](project_build_frame_enum.md) — Source category order via pl.Enum; accept Enum in dtype checks, cast to String before string compares/joins
 - [Feedback: Quick plots keep default fill](feedback_quick_plots_keep_default_fill.md) — `highest_expressed_genes` keeps per-gene fill; no-promotion rule not applied to convenience plots
 - [Project: Layer 0 carries the mapping](project_layer_zero_mapping.md) — Deferred `+` layers read aesthetics from layer 0; underlays (e.g. `outline=True`) must carry the main mapping with constants overriding
-- [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, detection by type name, unique string columns slow every read
+- [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns slow every read
 - [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
 
 
@@ -1083,7 +1083,7 @@ Deferred layers (`ondata_legend`, `highlight`, `stream`, `bracket`, `cluster_out
 
 ---
 name: project-atlas-container
-description: cytoplex Atlas support routes through `_AtlasContainer`; one `select` per frame, detection by type name, unique string columns make every read slow
+description: cytoplex Atlas support routes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns make every read slow
 metadata:
   type: project
 ---
@@ -1094,7 +1094,9 @@ cytoplex `Atlas` support goes through `_AtlasContainer` in `frames/_container.py
 
 **How to apply:**
 - Never add per-column or per-embedding reads to a plot; extend `read_observations` instead.
-- `cytoplex.Atlas` is not importable yet (datavil/cytoplex#20), so `_is_atlas` checks the type's published name; switch to `isinstance` once it is.
+- An Atlas stores no results. `_AtlasContainer.ranking` / `.dendrogram` compute them and return a small AnnData in the stored layout, so plot code has one path. `elbow` waits for datavil/cytoplex#47 (PCA variance).
+- cytoplex's ranking reads the layer the latest step wrote, while plotted values read the default layer; the two can differ until `Atlas.default_layer` exists (datavil/cytoplex#48).
+- scipy rounds p-values below 1e-307 to zero and cytoplex does not: clip before comparing volcano heights.
 - Explicitly reading a stale column raises; reading the whole table leaves it out.
 - Slow reads on stores with a unique string column per cell are cytoplex's bug (datavil/cytoplex#18); do not work around it here, see [[feedback-cytoplex-issues]].
 - Several plots from one Atlas: share one `build_frame` through `frame=`, or `select_genes(ids).collect()`. Per-gene reads cost about 6x one joint read.

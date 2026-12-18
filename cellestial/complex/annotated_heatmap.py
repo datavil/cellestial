@@ -57,14 +57,14 @@ from cellestial.util.errors import (
     _unsupported_data_type,
 )
 from cellestial.util.utilities import (
+    _dendrogram_source,
     _is_atlas,
-    _modality_source,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from cytoplex._cytoplex import Atlas
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
     AnnotationColors = Mapping[str, str] | Sequence[str]
@@ -704,7 +704,8 @@ def annotated_heatmap(
     if dendrogram:
         assert group_by is not None  # guaranteed by the guard above
         tree = _get_dendrogram_tree(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         dendrogram_order = list(tree.ordered_labels)
     else:
