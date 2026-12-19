@@ -445,6 +445,13 @@ def test_dotplot_colors_dots_that_take_no_fill(adata, markers, group_key, option
     assert "stroke" not in dots
 
 
+def test_stacked_violin_runs_from_grey_to_blue_by_default(adata, markers, group_key):
+    """The default gradient is that of `dotplot`."""
+    plot = cl.stacked_violin(adata, keys=markers, group_by=group_key)
+    gradient = next(s for s in plot.as_dict()["scales"] if s["aesthetic"] == "fill")
+    assert (gradient["colors"][0], gradient["colors"][-1]) == ("#ececec", "#012854")
+
+
 def test_dotplot_empty_groups_count_for_the_color_range():
     """The colorbar starts at 0 even though the groups at 0 draw no dot."""
     data = AnnData(

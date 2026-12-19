@@ -83,9 +83,9 @@ def stacked_violin(
     kde_max_samples: int | None = 1200,
     fill_statistic: Literal["median", "mean", "group", "variable"] | None = "median",
     size: float = 0.2,
-    color_low: str = "#F5F5F5",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#00008B",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     geom_fill: str | None = None,
     geom_color: str | None = "#1f1f1f",
@@ -168,12 +168,13 @@ def stacked_violin(
         `None` disables fill mapping (use `geom_fill` for a static fill).
     size : float, default=0.2
         Stroke size (edge width) of the violins.
-    color_low : str, default='#F5F5F5'
+    color_low : str, default='#ececec'
         Color for low values in the gradient (used when `fill_statistic='mean'`).
     color_mid : str | None, default=None
         Color for mid values in the gradient.
-    color_high : str, default='#00008B'
-        Color for high values in the gradient.
+    color_high : str | None, default=None
+        Color for high values in the gradient. `None` continues from `color_low`
+        through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
     geom_fill : str | None, default=None

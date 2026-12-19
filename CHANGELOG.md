@@ -37,6 +37,9 @@ change. Versions absent from the list were never released.
   `scale_fill_*` layer (was `scale_color_*`). `color_low` is `#ececec` (was
   `#e6e6e6`) and `color_high` is `None` (was `#D2042D`). `stroke=0` removes the
   outline; `color` and `stroke` restyle it.
+- `stacked_violin` runs from grey through the blues of the embedding plots, like
+  `dotplot`: `color_low` is `#ececec` (was `#F5F5F5`) and `color_high` is `None`
+  (was `#00008B`).
 - `heatmap`, `matrixplot` and `annotated_heatmap` use a softer blue and red:
   `color_low` is `#2f6fe8` (was `#0000ff`) and `color_high` is `#e23b3b` (was
   `#ff0000`).
