@@ -40,6 +40,9 @@ change. Versions absent from the list were never released.
 - `stacked_violin` runs from grey through the blues of the embedding plots, like
   `dotplot`: `color_low` is `#ececec` (was `#F5F5F5`) and `color_high` is `None`
   (was `#00008B`).
+- `embedding_density` runs from yellow through orange and cherry to plum:
+  `color_low` is `#ffe9a8` (was `#ffeda0`) and `color_high` is `None` (was
+  `#bd0026`).
 - `heatmap`, `matrixplot` and `annotated_heatmap` use a softer blue and red:
   `color_low` is `#2f6fe8` (was `#0000ff`) and `color_high` is `#e23b3b` (was
   `#ff0000`).

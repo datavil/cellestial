@@ -14,7 +14,7 @@ from ggrust import (
     geom_pointdensity,
     ggplot,
     labs,
-    scale_color_gradient,
+    scale_color_gradientn,
 )
 from mudata import MuData
 from pandas import CategoricalDtype
@@ -48,6 +48,9 @@ if TYPE_CHECKING:
     from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
+# Between the lowest density and the highest: orange, cherry and plum, light to dark.
+_DENSITY_COLORS = ["#ffb56b", "#f5703f", "#dd4a70", "#a81c71", "#5a0f55"]
+
 
 def embedding_density(
     data: AnnData | MuData | Atlas,
@@ -62,8 +65,8 @@ def embedding_density(
     adjust: float = 1,
     size: float | None = None,
     background_color: str | None = "#e6e6e6",
-    color_low: str = "#ffeda0",
-    color_high: str = "#bd0026",
+    color_low: str = "#ffe9a8",
+    color_high: str | None = None,
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
     arrow_size: float = 1,
@@ -109,10 +112,11 @@ def embedding_density(
     background_color : str | None, default='#e6e6e6'
         Color of every cell drawn behind each group's panel, so the shape of the
         whole embedding stays visible. Only used with `group_by`; None hides it.
-    color_low : str, default='#ffeda0'
+    color_low : str, default='#ffe9a8'
         The color of the lowest density.
-    color_high : str, default='#bd0026'
-        The color of the highest density.
+    color_high : str | None, default=None
+        The color of the highest density. `None` continues from `color_low` through
+        orange and cherry to plum.
     axis_type : {'axis', 'arrow'} | None, default=None
         Whether to use regular axis or arrows as the axis.
     arrow_length : float, default=0.25
@@ -256,7 +260,8 @@ def embedding_density(
         size=size,
         **geom_kwargs,
     )
-    plot += scale_color_gradient(low=color_low, high=color_high, name="density")
+    higher_colors = _DENSITY_COLORS if color_high is None else [color_high]
+    plot += scale_color_gradientn(colors=[color_low, *higher_colors], name="density")
     plot += _THEME_DIMENSION
     if group_by is not None:
         plot += facet_wrap(facets=group_by, order=0 if frame[group_by].dtype == pl.Enum else 1)

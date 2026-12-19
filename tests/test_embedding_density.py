@@ -152,3 +152,18 @@ def test_dropping_every_group_is_rejected(adata, group_key):
     categories = list(adata.obs[group_key].cat.categories)
     with pytest.raises(EmptySelectionError, match=r"No cells are left in `group_by`"):
         cl.embedding_density(adata, group_by=group_key, drop=categories)
+
+
+@pytest.mark.parametrize(
+    ("options", "lowest", "highest", "n"),
+    [
+        ({}, "#ffe9a8", "#5a0f55", 6),
+        ({"color_low": "white"}, "white", "#5a0f55", 6),
+        ({"color_low": "white", "color_high": "red"}, "white", "red", 2),
+    ],
+)
+def test_density_gradient(adata, options, lowest, highest, n):
+    """The default runs from yellow to plum; `color_high` ends it directly."""
+    plot = cl.embedding_density(adata, **options)
+    (scale,) = (s for s in plot.as_dict()["scales"] if s["aesthetic"] == "color")
+    assert (scale["colors"][0], scale["colors"][-1], len(scale["colors"])) == (lowest, highest, n)
