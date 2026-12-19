@@ -1,3 +1,6 @@
+import base64
+import io
+import re
 from types import SimpleNamespace
 
 import geopandas as gpd
@@ -7,6 +10,7 @@ import pytest
 from anndata import AnnData
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
+from PIL import Image
 from shapely.geometry import MultiPolygon, Point
 from spatialdata import SpatialData
 from spatialdata.models import Image2DModel, ShapesModel, TableModel
@@ -810,3 +814,29 @@ def test_spatials_rejects_empty_keys(data_minimal):
 def test_spatials_rejects_non_string_keys(data_minimal):
     with pytest.raises(KeyNotFoundError, match="not in data"):
         cl.spatials(data_minimal, [1])
+
+
+@pytest.mark.parametrize("grayscale", [False, True])
+def test_spatial_image_is_upright_under_the_spots(grayscale):
+    """The first image row is drawn at y = 0, at the top, where its spots are."""
+    data = AnnData(np.ones((2, 1), dtype="float32"))
+    data.obsm["spatial"] = np.array([[10.0, 2.0], [10.0, 18.0]])
+    image = np.full((20, 20, 3), 255, dtype="uint8")
+    image[:10] = 0
+    data.uns["spatial"] = {
+        "a": {"images": {"lowres": image}, "scalefactors": {"tissue_lowres_scalef": 1.0}}
+    }
+    svg = cl.spatial(data, grayscale=grayscale, tooltips="none").to_svg()
+
+    encoded = re.search(r"base64,([^\"]+)\"", svg)
+    assert encoded is not None
+    with Image.open(io.BytesIO(base64.b64decode(encoded.group(1)))) as png:
+        pixels = np.asarray(png.convert("L"))
+    # A negative vertical scale in the transform draws the picture upside down.
+    transform = re.search(r"<image[^>]*matrix\(\S+ \S+ \S+ (\S+)", svg)
+    is_mirrored = transform is not None and float(transform.group(1)) < 0
+    top_row = pixels[-1] if is_mirrored else pixels[0]
+    assert top_row.max() < 20
+
+    spots = [float(y) for y in re.findall(r"<circle[^>]*cy=\"([^\"]+)\"", svg)]
+    assert spots[0] < spots[1]

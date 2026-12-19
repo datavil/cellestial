@@ -43,6 +43,8 @@ change. Versions absent from the list were never released.
 - ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`).
 
 ### Fixed
+- `spatial` and `spatials` drew the tissue image upside down behind the spots, in
+  every version since 0.61.0. The spots themselves were correct.
 - `volcano` and `volcanos` accept a prefixed MuData column
   (`group_by="rna:leiden"`), which raised a `KeyError`.
 - A mistyped `group_by` or a failed ranking in `volcano` and `volcanos` no longer

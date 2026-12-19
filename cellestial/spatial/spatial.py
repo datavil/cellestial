@@ -514,8 +514,12 @@ def _spatial(
             image_array = (image_array[..., :3] @ [0.2126, 0.7152, 0.0722]).astype(
                 image_array.dtype,
             )
+        height, width = image_array.shape[:2]
         sptl += geom_imshow(
             image_data=image_array,
+            # The first row sits at y = 0: the reversed y axis below would mirror
+            # the default extent, which puts the last row there.
+            extent=[-0.5, width - 0.5, height - 0.5, -0.5],
             cmap=cmap,
             norm=norm,
             alpha=image_alpha,
