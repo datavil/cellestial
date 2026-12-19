@@ -1,10 +1,13 @@
+import re
+
 import pytest
-from ggrust import aes
+from ggrust import aes, scale_fill_brewer
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
 
 import cellestial as cl
 from cellestial.util.errors import ConflictingLengthError
+from cellestial.util.utilities import _BRIGHT_DUSK
 
 # ---- scatter ----
 
@@ -199,3 +202,25 @@ def test_xyplots_add_keys_materializes_shared_frame_columns(adata):
         panel_columns = panel["data"].columns
         assert "log1p_total_counts" in panel_columns
         assert "MS4A1" in panel_columns
+
+
+def _fills(plot: PlotSpec) -> set[str]:
+    """Return the colors drawn in the bars of a plot."""
+    return set(re.findall(r'fill="(#[0-9a-f]{6})"', plot.to_svg().lower()))
+
+
+def test_bar_shares_the_colors_of_the_embedding(adata, group_key):
+    """A categorical fill uses the palette of `umap`; a later scale replaces it."""
+    first, second = _BRIGHT_DUSK[:2]
+    plot = cl.bar(adata, mapping=aes(group_key, fill=group_key))
+    assert {first, second} <= _fills(plot)
+
+    replaced = _fills(plot + scale_fill_brewer(palette="Set2"))
+    assert "#66c2a5" in replaced
+    assert first not in replaced
+
+
+def test_bar_without_a_categorical_fill_adds_no_scale(adata, group_key):
+    """Only a column of categories gets the palette."""
+    plot = cl.bar(adata, mapping=aes(group_key))
+    assert not plot.as_dict().get("scales")
