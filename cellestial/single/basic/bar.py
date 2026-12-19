@@ -4,7 +4,6 @@ __lazy_modules__ = ["ggrust"]
 
 from typing import TYPE_CHECKING, Literal
 
-import polars as pl
 from ggrust import geom_bar, ggtb
 
 from cellestial.layers.utilities import (
@@ -14,7 +13,7 @@ from cellestial.layers.utilities import (
 )
 from cellestial.single.base import plot as baseplot
 from cellestial.util import _determine_axis, _select_variable_keys
-from cellestial.util.utilities import _categorical_scale
+from cellestial.util.utilities import _mapped_categorical_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -140,12 +139,8 @@ def bar(
     ) + geom_bar(mapping=mapping, color=geom_color, fill=geom_fill, **geom_kwargs)
 
     # HANDLE: categories share the colors of the embedding plots
-    fill = mapping.as_dict().get("fill")
-    frame = br.data
-    if isinstance(frame, pl.DataFrame) and isinstance(fill, str) and fill in frame.columns:
-        series = frame[fill]
-        if series.dtype in (pl.Categorical, pl.Enum, pl.String, pl.Boolean):
-            br += _categorical_scale(series, "fill")
+    for scale in _mapped_categorical_scales(br.data, mapping):
+        br += scale
 
     if interactive:
         br += ggtb(size_zoomin=-1)

@@ -224,3 +224,25 @@ def test_bar_without_a_categorical_fill_adds_no_scale(adata, group_key):
     """Only a column of categories gets the palette."""
     plot = cl.bar(adata, mapping=aes(group_key))
     assert not plot.as_dict().get("scales")
+
+
+def _points(function, adata, mapping) -> PlotSpec:
+    """Draw two metadata columns with `scatter` or `xyplot`."""
+    x, y = "n_genes_by_counts", "total_counts"
+    if function is cl.scatter:
+        return cl.scatter(adata, mapping=aes(x, y, **mapping))
+    return cl.xyplot(adata, x, y, mapping=aes(**mapping))
+
+
+@pytest.mark.parametrize("function", [cl.scatter, cl.xyplot])
+@pytest.mark.parametrize("aesthetic", ["color", "fill"])
+def test_points_share_the_colors_of_the_embedding(adata, group_key, function, aesthetic):
+    """Categories use the palette of `umap`, numbers keep the default gradient."""
+
+    def color_scales(column: str) -> list[dict]:
+        spec = _points(function, adata, {aesthetic: column}).as_dict()
+        return [s for s in spec.get("scales", []) if s["aesthetic"] == aesthetic]
+
+    (scale,) = color_scales(group_key)
+    assert scale["values"] == _BRIGHT_DUSK
+    assert not color_scales("pct_counts_mt")

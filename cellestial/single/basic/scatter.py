@@ -17,6 +17,7 @@ from cellestial.layers.utilities import (
 )
 from cellestial.single.base import plot as baseplot
 from cellestial.util import _determine_axis, _select_variable_keys
+from cellestial.util.utilities import _mapped_categorical_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -162,6 +163,10 @@ def scatter(
         variable_id_column=variable_id_column,
         include_dimensions=include_dimensions,
     ) + geom_point(mapping=mapping, color=geom_color, fill=geom_fill, **geom_kwargs)
+
+    # HANDLE: categories share the colors of the embedding plots
+    for scale in _mapped_categorical_scales(scttr.data, mapping):
+        scttr += scale
 
     if interactive:
         scttr += ggtb(size_zoomin=-1)

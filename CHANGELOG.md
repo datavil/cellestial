@@ -46,8 +46,10 @@ change. Versions absent from the list were never released.
 - The group bars of `heatmap` and `tracksplot` use the palette of the embedding
   plots. Numbered clusters now also take their colors in the same order there;
   `heatmap` used to hand them out from the last cluster to the first.
-- `bar` colors a categorical `fill` with the palette of the embedding plots, so a
-  group keeps its color in both. A `scale_fill_*` layer still replaces it.
+- `bar`, `scatter`, `xyplot` and `xyplots` color categories with the palette of the
+  embedding plots, so a group keeps its color in all of them. A `scale_color_*` or
+  `scale_fill_*` layer still replaces it. `xyplot` used ColorBrewer's `Set2`, even for
+  numbers; those now get the same gradient as in `scatter`.
 - `blend` uses a calmer red and green, `colors=("#ee3a12", "#62c410")` (was
   `("#ff0000", "#00ff00")`), so cells with both features turn a brighter yellow.
 - `embedding_density` runs from yellow through orange and cherry to plum:

@@ -678,6 +678,21 @@ def _categorical_scale(
     return scale_fill_manual(values=_BRIGHT_DUSK, **scale_kwargs)
 
 
+def _mapped_categorical_scales(frame: Any, mapping: FeatureSpec) -> list[FeatureSpec]:
+    """Return the default scale of every `color` and `fill` mapped to categories."""
+    scales: list[FeatureSpec] = []
+    if not isinstance(frame, pl.DataFrame):
+        return scales
+    mapped = mapping.as_dict()
+    for aesthetic in ("color", "fill"):
+        column = mapped.get(aesthetic)
+        if not isinstance(column, str) or column not in frame.columns:
+            continue
+        if frame[column].dtype in (pl.Categorical, pl.Enum, pl.String, pl.Boolean):
+            scales.append(_categorical_scale(frame[column], aesthetic))
+    return scales
+
+
 def _color_gradient(
     series,
     color_low=None,

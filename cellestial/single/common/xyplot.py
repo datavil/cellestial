@@ -32,7 +32,7 @@ from cellestial.util import (
     _validate_tooltips,
 )
 from cellestial.util.errors import KeyNotFoundError, _unsupported_data_type
-from cellestial.util.utilities import _container, _is_atlas
+from cellestial.util.utilities import _container, _is_atlas, _mapped_categorical_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -297,6 +297,10 @@ def xyplot(
         + labs(x=x, y=y)
         + _THEME_SCATTER
     )
+    # HANDLE: categories share the colors of the embedding plots
+    for scale in _mapped_categorical_scales(frame, mapping):
+        scttr += scale
+
     if interactive:
         scttr += ggtb(size_zoomin=-1)
 
