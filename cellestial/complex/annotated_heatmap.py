@@ -57,6 +57,7 @@ from cellestial.util.errors import (
     _unsupported_data_type,
 )
 from cellestial.util.utilities import (
+    _categorical_scale,
     _dendrogram_source,
     _is_atlas,
 )
@@ -73,10 +74,11 @@ if TYPE_CHECKING:
 _BRACKET_WIDTH = 0.03
 
 
-# ColorBrewer palettes cycled across annotation tracks so each gets a distinct one.
-# Qualitative palettes come first (better for categorical tracks), then diverging.
-_BREWER_PALETTES = (
-    "Set1",
+# Palettes cycled across annotation tracks so each gets a distinct one: that of the
+# embedding plots (`None`), then ColorBrewer's. Qualitative palettes come first
+# (better for categorical tracks), then diverging.
+_TRACK_PALETTES = (
+    None,
     "Set2",
     "Set3",
     "Spectral",
@@ -248,7 +250,7 @@ def _run_boundaries(labels: Sequence) -> list[int]:
 
 
 def _annotation_scale(
-    series: pl.Series, colors: AnnotationColors | None, palette: str, *, legend: bool
+    series: pl.Series, colors: AnnotationColors | None, palette: str | None, *, legend: bool
 ) -> FeatureSpec:
     """
     Resolve the fill scale for one annotation track.
@@ -257,7 +259,8 @@ def _annotation_scale(
     -----
     `colors` may be a category -> color mapping, a list of colors, or `None`.
     Numeric tracks default to a gray gradient; categorical tracks default to the
-    track's assigned ColorBrewer `palette`. Without `legend` the scale draws no
+    track's assigned ColorBrewer `palette`, or to the colors of the embedding
+    plots when it is `None`. Without `legend` the scale draws no
     legend.
     """
     numeric = series.dtype.is_numeric()
@@ -265,6 +268,8 @@ def _annotation_scale(
     if colors is None:
         if numeric:
             return scale_fill_gradient(low="#f0f0f0", high="#1a1a1a", name=series.name, **guide)
+        if palette is None:
+            return _categorical_scale(series, "fill", name=series.name, **guide)
         return scale_fill_brewer(palette=palette, name=series.name, **guide)
     if isinstance(colors, Mapping):
         if numeric:
@@ -290,7 +295,7 @@ def _track_layers(
     band: Literal["x", "y"],
     far: bool,
     colors: Mapping[str, AnnotationColors],
-    palette_of: Mapping[str, str],
+    palette_of: Mapping[str, str | None],
     titles: bool,
     titles_below: bool,
     legend: bool,
@@ -509,7 +514,9 @@ def annotated_heatmap(
     annotation_colors : Mapping[str, Mapping[str, str] | Sequence[str]] | None, default=None
         Per-track color overrides, keyed by annotation name. The value is either a
         category -> color mapping, or a list of colors (two colors define a
-        gradient for numeric tracks). Tracks without an entry use the defaults.
+        gradient for numeric tracks). Tracks without an entry use the defaults: the
+        track of `group_by`, or else the first one, has the colors of the embedding
+        plots, and every other track a palette of its own.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings for the heatmap, the result of `aes()`.
     geom : {'raster', 'tile'}, default='raster'
@@ -913,10 +920,11 @@ def annotated_heatmap(
         reflect[column_annotation_position] if transpose else column_annotation_position
     )
 
-    # Assign each annotation track a distinct ColorBrewer palette (cycled).
+    # Assign each annotation track a distinct palette (cycled). The groups come first,
+    # so they have the colors of the embedding plots.
+    tracks = sorted([*row_annotations, *column_annotations], key=lambda name: name != group_by)
     palette_of = {
-        name: _BREWER_PALETTES[index % len(_BREWER_PALETTES)]
-        for index, name in enumerate([*column_annotations, *row_annotations])
+        name: _TRACK_PALETTES[index % len(_TRACK_PALETTES)] for index, name in enumerate(tracks)
     }
 
     # COLUMN annotation tracks (variable metadata), in the band along the variable axis.

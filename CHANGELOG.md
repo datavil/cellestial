@@ -40,6 +40,9 @@ change. Versions absent from the list were never released.
 - `stacked_violin` runs from grey through the blues of the embedding plots, like
   `dotplot`: `color_low` is `#ececec` (was `#F5F5F5`) and `color_high` is `None`
   (was `#00008B`).
+- `annotated_heatmap` gives the annotation track of `group_by` (or else the first
+  one) the palette of the embedding plots instead of ColorBrewer's `Set1`. Row
+  tracks now take their palettes before column tracks.
 - The group bars of `heatmap` and `tracksplot` use the palette of the embedding
   plots. Numbered clusters now also take their colors in the same order there;
   `heatmap` used to hand them out from the last cluster to the first.

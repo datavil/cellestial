@@ -18,7 +18,7 @@ from difflib import get_close_matches
 from math import ceil, floor, isfinite, log10
 from numbers import Real
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypeGuard, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, cast, overload
 
 import polars as pl
 from anndata import AnnData
@@ -656,20 +656,26 @@ _BRIGHT_DUSK = [
 ]
 
 
-def _categorical_scale(series: pl.Series, aesthetic: Literal["color", "fill"]) -> FeatureSpec:
+def _categorical_scale(
+    series: pl.Series, aesthetic: Literal["color", "fill"], **scale_kwargs: Any
+) -> FeatureSpec:
     """
     Return the default scale of a categorical column.
 
     Notes
     -----
     The palette has 30 colors, so a column with more categories falls back to
-    evenly spaced hues.
+    evenly spaced hues. `scale_kwargs` go to the scale, e.g. its `name`.
     """
     if series.drop_nulls().n_unique() > len(_BRIGHT_DUSK):
-        return scale_color_hue() if aesthetic == "color" else scale_fill_hue()
+        return (
+            scale_color_hue(**scale_kwargs)
+            if aesthetic == "color"
+            else scale_fill_hue(**scale_kwargs)
+        )
     if aesthetic == "color":
-        return scale_color_manual(values=_BRIGHT_DUSK)
-    return scale_fill_manual(values=_BRIGHT_DUSK)
+        return scale_color_manual(values=_BRIGHT_DUSK, **scale_kwargs)
+    return scale_fill_manual(values=_BRIGHT_DUSK, **scale_kwargs)
 
 
 def _color_gradient(
