@@ -10,6 +10,7 @@ from ggrust import (
     aes,
     element_line,
     element_rect,
+    geom_blank,
     geom_point,
     ggplot,
     ggtb,
@@ -109,9 +110,9 @@ def dotplot(
     expression_threshold: float = 0,
     size_scale: float = 1.0,
     variable_column: str = "variable",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#D2042D",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     sort_by: str | Sequence[str] | None = None,
     sort_order: Literal["ascending", "descending"] = "descending",
@@ -172,12 +173,13 @@ def dotplot(
         cells is 80% of a cell wide; keep it below 1.25 so dots stay in their cells.
     variable_column : str, default='variable'
         Name for the variable column after unpivoting.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         Color for low values in the gradient.
     color_mid : str | None, default=None
         Color for mid values in the gradient.
-    color_high : str, default='#D2042D'
-        Color for high values in the gradient.
+    color_high : str | None, default=None
+        Color for high values in the gradient. `None` continues from `color_low`
+        through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
     sort_by : str | Sequence[str] | None, default=None
@@ -223,7 +225,8 @@ def dotplot(
     interactive : bool, default=False
         Whether to make the plot interactive.
     **geom_kwargs : Any
-        Additional keyword arguments for the geom_point layer.
+        Additional keyword arguments for the geom_point layer. `color` and
+        `stroke` set the outline of the dots; `stroke=0` removes it.
 
     Returns
     -------
@@ -454,7 +457,11 @@ def dotplot(
     _validate_tooltips(tooltips, frame)
 
     # BUILD: Dotplot
-    use_fill = "fill" in mapping.as_dict()
+    # Dots are filled by expression and outlined, unless `mapping` claims the color
+    # or the shape cannot hold a fill.
+    mapped = mapping.as_dict()
+    is_fillable = "shape" not in mapped and geom_kwargs.get("shape", 21) in range(21, 26)
+    use_fill = "fill" in mapped or ("color" not in mapped and is_fillable)
     color_or_fill = "fill" if use_fill else "color"
     _gradient = _fill_gradient if use_fill else _color_gradient
 
@@ -478,6 +485,11 @@ def dotplot(
     size_max = _DOT_SIZE_MAX * size_scale
     size_min = size_max * 0.1
     point_kwargs: dict[str, Any] = {}
+    if use_fill and is_fillable:
+        point_kwargs["shape"] = 21
+        point_kwargs["stroke"] = 0.35
+        if "color" not in mapped:
+            point_kwargs["color"] = "#1f1f1f"
     if _mapping["size"] == percentage_column and "size" not in geom_kwargs:
         point_kwargs["size_unit"] = "x"
         # Dot area is proportional to the share, so groups with no expressing cells get no dot.
@@ -501,6 +513,9 @@ def dotplot(
             breaks=_PERCENTAGE_BREAKS,
         )
     point_kwargs.update(geom_kwargs)
+    if use_fill and is_fillable and "size_unit" in point_kwargs:
+        # The outline would draw a ring around a dot of size zero, so leave those out.
+        point_kwargs["data"] = frame.filter(pl.col(percentage_column) > 0)
 
     dtplt = (
         ggplot(frame)
@@ -509,6 +524,8 @@ def dotplot(
             tooltips=tooltips,
             **point_kwargs,
         )
+        # Empty groups draw no dot but still count for the range of the colors.
+        + geom_blank(aes(**_mapping))
         + _gradient(
             frame[mean_column],
             color_low=color_low,

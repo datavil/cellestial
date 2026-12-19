@@ -32,6 +32,11 @@ change. Versions absent from the list were never released.
   is now `None` (was `#377eb8`). The grey of embedding plots is softer: `color_low`
   is `#ececec` (was `#e6e6e6`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
+- `dotplot` runs from grey through the blues of the embedding plots and gives its
+  dots a thin dark outline. The dots are filled now, so recolor them with a
+  `scale_fill_*` layer (was `scale_color_*`). `color_low` is `#ececec` (was
+  `#e6e6e6`) and `color_high` is `None` (was `#D2042D`). `stroke=0` removes the
+  outline; `color` and `stroke` restyle it.
 - `volcano` and `volcanos` color genes that go up cherry and genes that go down
   blue: `color_up` is `#c61c71` (was `#b22222`) and `color_down` is `#2f86e8` (was
   `#6495ed`).
