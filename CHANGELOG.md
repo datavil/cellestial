@@ -32,6 +32,9 @@ change. Versions absent from the list were never released.
   is now `None` (was `#377eb8`). The grey of embedding plots is softer: `color_low`
   is `#ececec` (was `#e6e6e6`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
+- `volcano` and `volcanos` color genes that go up cherry and genes that go down
+  blue: `color_up` is `#c61c71` (was `#b22222`) and `color_down` is `#2f86e8` (was
+  `#6495ed`).
 - The points of embedding plots, `blend` and `embedding_density` fit the data:
   `size` is now `None` (was `0.8`), which picks a size from 0.1 to 4 from the
   number of cells, e.g. 4 for 300 cells, 1.3 for 17,000 and 0.1 for a million.

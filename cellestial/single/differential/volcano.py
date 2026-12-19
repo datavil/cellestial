@@ -43,8 +43,8 @@ from cellestial.util.utilities import (
     _modality_source,
 )
 
-# Default volcano palette (matches the conventional EnhancedVolcano-style look):
-# brick-red for up, soft cornflower-blue for down, medium-gray for non-significant.
+# Default volcano palette: the cherry (up) and blue (down) of the bright dusk palette,
+# medium-gray for non-significant.
 
 if TYPE_CHECKING:
     from cytoplex import Atlas
@@ -63,8 +63,8 @@ def volcano(
     logfoldchange_threshold: float = 1.0,
     pvalue_threshold: float = 0.05,
     mapping: FeatureSpec | None = None,
-    color_up: str = "#b22222",
-    color_down: str = "#6495ed",
+    color_up: str = "#c61c71",
+    color_down: str = "#2f86e8",
     color_nonsignificant: str = "#bebebe",
     size: float = 2.0,
     alpha: float = 0.8,
@@ -124,9 +124,9 @@ def volcano(
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`. Merged on top of
         the default `aes(x=logfoldchange, y=negative_log_pvalue, color=significance)`.
-    color_up : str, default='#b22222'
+    color_up : str, default='#c61c71'
         Color for significantly up-regulated points (brick red).
-    color_down : str, default='#6495ed'
+    color_down : str, default='#2f86e8'
         Color for significantly down-regulated points (soft cornflower blue).
     color_nonsignificant : str, default='#bebebe'
         Color for non-significant points (medium gray).
@@ -496,8 +496,8 @@ def volcanos(
     logfoldchange_threshold: float = 1.0,
     pvalue_threshold: float = 0.05,
     mapping: FeatureSpec | None = None,
-    color_up: str = "#b22222",
-    color_down: str = "#6495ed",
+    color_up: str = "#c61c71",
+    color_down: str = "#2f86e8",
     color_nonsignificant: str = "#bebebe",
     size: float = 2.0,
     alpha: float = 0.8,
@@ -570,9 +570,9 @@ def volcanos(
         P-value threshold used to label significance.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    color_up : str, default='#b22222'
+    color_up : str, default='#c61c71'
         Color for significantly up-regulated points.
-    color_down : str, default='#6495ed'
+    color_down : str, default='#2f86e8'
         Color for significantly down-regulated points.
     color_nonsignificant : str, default='#bebebe'
         Color for non-significant points.
