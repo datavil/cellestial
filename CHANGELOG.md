@@ -28,7 +28,8 @@ change. Versions absent from the list were never released.
   grids) and spatial plots have new default colors. Categories use ggrust's dusk
   palette, or evenly spaced hues above its 30 colors, instead of Set2. Numbers
   run from grey through dusk's blues, light to dark: the default of `color_high`
-  is now `None` (was `#377eb8`). For the former look add
+  is now `None` (was `#377eb8`). The grey of embedding plots is softer: `color_low`
+  is `#ececec` (was `#e6e6e6`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
 
 ### Dependencies

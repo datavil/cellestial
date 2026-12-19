@@ -166,7 +166,7 @@ def dimensional(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -233,7 +233,7 @@ def dimensional(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.

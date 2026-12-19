@@ -80,7 +80,7 @@ def dimensionals(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -160,7 +160,7 @@ def dimensionals(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
@@ -437,7 +437,7 @@ def umaps(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -514,7 +514,7 @@ def umaps(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
@@ -790,7 +790,7 @@ def tsnes(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -867,7 +867,7 @@ def tsnes(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
@@ -1141,7 +1141,7 @@ def pcas(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -1218,7 +1218,7 @@ def pcas(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
@@ -1492,7 +1492,7 @@ def expressions(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
     color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
@@ -1563,7 +1563,7 @@ def expressions(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.

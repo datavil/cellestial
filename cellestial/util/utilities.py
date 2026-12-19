@@ -650,7 +650,7 @@ def _color_gradient(
     """
     if color_high is None:
         if color_mid is None:
-            return scale_color_gradientn(colors=[color_low or "#e6e6e6", *_DUSK_BLUES])
+            return scale_color_gradientn(colors=[color_low or "#ececec", *_DUSK_BLUES])
         color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_color_continuous(low=color_low, high=color_high)
@@ -703,7 +703,7 @@ def _fill_gradient(
     """
     if color_high is None:
         if color_mid is None:
-            return scale_fill_gradientn(colors=[color_low or "#e6e6e6", *_DUSK_BLUES])
+            return scale_fill_gradientn(colors=[color_low or "#ececec", *_DUSK_BLUES])
         color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_fill_continuous(low=color_low, high=color_high)
