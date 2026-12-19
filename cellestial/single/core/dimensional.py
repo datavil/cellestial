@@ -215,8 +215,8 @@ def dimensional(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`. Useful
@@ -485,7 +485,7 @@ def dimensional(
     if "size" in mapping.as_dict():
         size = None
     elif size is None:
-        size = _automatic_point_size(frame, x, y)
+        size = _automatic_point_size(frame.height)
 
     # HANDLE: outline
     outline_layers: list[LayerSpec] = []

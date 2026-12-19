@@ -32,9 +32,9 @@ change. Versions absent from the list were never released.
   is `#ececec` (was `#e6e6e6`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
 - The points of embedding plots, `blend` and `embedding_density` fit the data:
-  `size` is now `None` (was `0.8`), which picks a size from 0.3 to 2 from the
-  number of cells and the part of the panel they cover. Pass `size=0.8` for the
-  former look.
+  `size` is now `None` (was `0.8`), which picks a size from 0.1 to 4 from the
+  number of cells: 1.3 for 17,000 cells, half of that for eight times as many.
+  Pass `size=0.8` for the former look.
 
 ### Dependencies
 - ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`), for the dusk palette.

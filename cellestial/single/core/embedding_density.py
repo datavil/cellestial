@@ -104,8 +104,8 @@ def embedding_density(
         Multiplies the neighbor radius or the kernel bandwidth.
         Larger values give smoother densities.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     background_color : str | None, default='#e6e6e6'
         Color of every cell drawn behind each group's panel, so the shape of the
         whole embedding stays visible. Only used with `group_by`; None hides it.
@@ -213,7 +213,7 @@ def embedding_density(
     frame = _drop_nonfinite_rows(frame, [x, y])
     background = frame.select(x, y)
     if size is None:
-        size = _automatic_point_size(background, x, y)
+        size = _automatic_point_size(background.height)
 
     if group_by is not None:
         if frame[group_by].dtype.is_numeric():

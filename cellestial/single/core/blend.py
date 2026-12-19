@@ -101,8 +101,8 @@ def blend(
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     tooltips : {'none'} | Sequence[str] | FeatureSpec | None, default=None
         Tooltips to show when hovering over the points.
         Accepts Sequence[str] or result of `layer_tooltips()` for more complex tooltips.
@@ -250,7 +250,7 @@ def blend(
     )
     frame = _drop_nonfinite_rows(frame, [x, y, first_key, second_key])
     if size is None:
-        size = _automatic_point_size(frame, x, y)
+        size = _automatic_point_size(frame.height)
     frame = frame.with_columns(
         _blend_color(
             _scaled(pl.col(first_key)),

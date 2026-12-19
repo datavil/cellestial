@@ -86,8 +86,8 @@ def umap(
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -326,8 +326,8 @@ def tsne(
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -566,8 +566,8 @@ def pca(
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -807,8 +807,8 @@ def expression(
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.

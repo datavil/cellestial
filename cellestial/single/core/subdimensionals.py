@@ -140,8 +140,8 @@ def dimensionals(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -495,8 +495,8 @@ def umaps(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -849,8 +849,8 @@ def tsnes(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1201,8 +1201,8 @@ def pcas(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1555,8 +1555,8 @@ def expressions(
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
-        The size of the points. `None` fits it to the data: the more cells share the
-        covered part of the panel, the smaller the points.
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for tens of millions.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.

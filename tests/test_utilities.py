@@ -19,8 +19,8 @@ from cellestial.util.utilities import (
     _are_observations,
     _are_variable_features,
     _are_variables,
-    _build_tooltips,
     _automatic_point_size,
+    _build_tooltips,
     _categorical_scale,
     _color_gradient,
     _determine_axis,
@@ -115,33 +115,22 @@ def test_range_inclusive_zero_range():
 # ---- _automatic_point_size ----
 
 
-def _cloud(count: int, outlier: float | None = None) -> pl.DataFrame:
-    """Normal points, the first one optionally moved far away."""
-    x, y = np.random.default_rng(0).normal(size=(2, count))
-    if outlier is not None:
-        x[0] = y[0] = outlier
-    return pl.DataFrame({"x": x, "y": y})
+def test_automatic_point_size_keeps_the_total_volume():
+    counts = [1_000, 17_000, 100_000, 1_000_000]
+    volumes = [count * _automatic_point_size(count) ** 3 for count in counts]
+    assert volumes == pytest.approx([volumes[0]] * len(counts))
+    assert _automatic_point_size(17_000) == pytest.approx(1.3)
 
 
-def test_automatic_point_size_shrinks_with_the_number_of_cells():
-    sizes = [_automatic_point_size(_cloud(n), "x", "y") for n in (100, 2_000, 20_000, 1_000_000)]
-    assert sizes == sorted(sizes, reverse=True)
-    assert sizes[0] == 2.0
-    assert sizes[-1] == 0.3
+@pytest.mark.parametrize(("count", "size"), [(0, 4.0), (1, 4.0), (300, 4.0), (10**8, 0.1)])
+def test_automatic_point_size_is_limited(count, size):
+    assert _automatic_point_size(count) == size
 
 
-def test_automatic_point_size_ignores_units_but_not_outliers():
-    """Scaling an embedding changes nothing; an outlier squeezes the rest together."""
-    cloud = _cloud(5_000)
-    size = _automatic_point_size(cloud, "x", "y")
-    assert _automatic_point_size(cloud * 1000, "x", "y") == pytest.approx(size, rel=0.01)
-    assert _automatic_point_size(_cloud(5_000, outlier=60.0), "x", "y") < size
-
-
-@pytest.mark.parametrize("values", [[], [1.0], [1.0, 1.0]])
-def test_automatic_point_size_of_degenerate_data(values):
-    frame = pl.DataFrame({"x": values, "y": values}, schema={"x": pl.Float32, "y": pl.Float32})
-    assert 0.3 <= _automatic_point_size(frame, "x", "y") <= 2.0
+def test_embedding_plots_use_the_automatic_size_unless_given(adata):
+    automatic = cl.umap(adata).as_dict()["layers"][0]["size"]
+    assert automatic == pytest.approx(_automatic_point_size(adata.n_obs))
+    assert cl.umap(adata, size=0.8).as_dict()["layers"][0]["size"] == 0.8
 
 
 # ---- _categorical_scale ----
