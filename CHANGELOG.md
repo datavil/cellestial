@@ -27,8 +27,8 @@ change. Versions absent from the list were never released.
 - Embedding plots (`umap`, `pca`, `tsne`, `expression`, `dimensional` and their
   grids) and spatial plots have new default colors. Categories use ggrust's dusk
   palette, or evenly spaced hues above its 30 colors, instead of Set2. Numbers
-  run from grey to dusk's middle blue: the default of `color_high` is now
-  `#1e76d9` (was `#377eb8`). For the former look add
+  run from grey through dusk's blues, light to dark: the default of `color_high`
+  is now `None` (was `#377eb8`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
 
 ### Dependencies

@@ -43,7 +43,7 @@ def umap(
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -108,8 +108,9 @@ def umap(
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -281,7 +282,7 @@ def tsne(
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -346,8 +347,9 @@ def tsne(
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -519,7 +521,7 @@ def pca(
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -584,8 +586,9 @@ def pca(
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -756,7 +759,7 @@ def expression(
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -817,8 +820,9 @@ def expression(
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).

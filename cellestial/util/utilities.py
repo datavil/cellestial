@@ -28,10 +28,12 @@ from ggrust import (
     scale_color_continuous,
     scale_color_dusk,
     scale_color_gradient2,
+    scale_color_gradientn,
     scale_color_hue,
     scale_fill_continuous,
     scale_fill_dusk,
     scale_fill_gradient2,
+    scale_fill_gradientn,
     scale_fill_hue,
 )
 from ggrust.plot.core import FeatureSpec
@@ -592,6 +594,10 @@ def _resolve_midpoint(
     return mid_value
 
 
+# The blues of ggrust's dusk palette, light to dark.
+_DUSK_BLUES = ["#b3d4ff", "#70adfb", "#2885ef", "#0161bd", "#004387", "#012854"]
+
+
 def _categorical_scale(series: pl.Series, aesthetic: Literal["color", "fill"]) -> FeatureSpec:
     """
     Return the default scale of a categorical column.
@@ -624,8 +630,10 @@ def _color_gradient(
         The color to use for the low end of the color gradient.
     color_mid : str
        The color to use for the mid part of the color gradient.
-    color_high : str
-        The color to use for the high end of the color gradient.
+    color_high : str | None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the dusk blues, or ends at the darkest when
+        `color_mid` is given.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -640,6 +648,10 @@ def _color_gradient(
     FeatureSpec
         FeatureSpec object with the gradient color feature.
     """
+    if color_high is None:
+        if color_mid is None:
+            return scale_color_gradientn(colors=[color_low or "#e6e6e6", *_DUSK_BLUES])
+        color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_color_continuous(low=color_low, high=color_high)
     else:
@@ -671,8 +683,10 @@ def _fill_gradient(
         The color to use for the low end of the color gradient.
     color_mid : str
        The color to use for the mid part of the color gradient.
-    color_high : str
-        The color to use for the high end of the color gradient.
+    color_high : str | None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the dusk blues, or ends at the darkest when
+        `color_mid` is given.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -687,6 +701,10 @@ def _fill_gradient(
     FeatureSpec
         FeatureSpec object with the gradient color feature.
     """
+    if color_high is None:
+        if color_mid is None:
+            return scale_fill_gradientn(colors=[color_low or "#e6e6e6", *_DUSK_BLUES])
+        color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_fill_continuous(low=color_low, high=color_high)
     else:

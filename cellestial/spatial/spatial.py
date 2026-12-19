@@ -95,7 +95,7 @@ def spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     **geom_kwargs,
 ) -> PlotSpec:
@@ -194,8 +194,9 @@ def spatial(
     color_mid : str | None, default=None
         Color for mid values in the continuous gradient. When None, the scale
         falls back to a 2-color gradient between color_low and color_high.
-    color_high : str, default='#1e76d9'
-        Color for high values in the continuous gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the continuous color gradient.
     geom_color : str | None, default=None
@@ -379,7 +380,7 @@ def _spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#1e76d9",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     geom_color: str | None = None,
     geom_fill: str | None = None,

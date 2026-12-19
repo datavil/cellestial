@@ -130,6 +130,15 @@ def test_umap_draws_more_categories_than_the_palette(adata):
     assert "<svg" in cl.umap(adata, "leiden_res_2.00").to_svg()
 
 
+@pytest.mark.parametrize(("gradient"), [_color_gradient, _fill_gradient])
+def test_gradient_without_a_high_color_uses_the_dusk_blues(gradient):
+    """The low color leads into the ramp; a middle color ends at the darkest blue."""
+    series = pl.Series([0.0, 1.0, 2.0])
+    ramp = gradient(series, color_low="#e6e6e6").as_dict()["colors"]
+    assert (ramp[0], ramp[1], ramp[-1]) == ("#e6e6e6", "#b3d4ff", "#012854")
+    assert gradient(series, color_low="#e6e6e6", color_mid="red").as_dict()["high"] == "#012854"
+
+
 # ---- _color_gradient ----
 
 

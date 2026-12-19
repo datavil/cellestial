@@ -598,7 +598,7 @@ variable_id_column: str = "Variable"      # gene identifier column
   helpers were removed.
 
 ## Color logic
-- **Categorical key** → `_categorical_scale(...)` (dusk; numbers run grey to `#1e76d9`)
+- **Categorical key** → `_categorical_scale(...)` (dusk; numbers run grey through the dusk blues)
 - **Continuous key** → `_color_gradient(low, mid, high, midpoint)`
   - 2-color: `scale_color_continuous(low, high)`
   - 3-color: `scale_color_gradient2(low, mid, high, midpoint)`
