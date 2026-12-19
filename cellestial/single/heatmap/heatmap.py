@@ -50,6 +50,7 @@ from cellestial.util import (
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
 from cellestial.util.utilities import (
+    _categorical_scale,
     _container_column,
     _dendrogram_source,
     _is_atlas,
@@ -564,6 +565,7 @@ def heatmap(
             mapping=aes(x="x", xend="x", y="y_min", yend="y_max", color=group_by),
             size=group_bars_size,
         )
+        htmp += _categorical_scale(group_bar_frame[group_by], "color")
 
     # X scale: variable labels. Padded on the left only, so the last column meets
     # whatever sits right of the panel (dendrogram, legend).

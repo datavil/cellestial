@@ -42,6 +42,7 @@ from cellestial.util.errors import (
     _unsupported_data_type,
 )
 from cellestial.util.utilities import (
+    _categorical_scale,
     _container_column,
     _dendrogram_source,
     _is_atlas,
@@ -431,6 +432,7 @@ def tracksplot(
             mapping=aes(x="x", xend="xend", y="y", yend="y", color=group_by),
             size=group_bars_size,
         )
+        plot += _categorical_scale(group_bar_frame[group_by], "color")
 
     # DENDROGRAM above the tracks
     if dendrogram:

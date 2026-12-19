@@ -25,6 +25,7 @@ from cellestial.util.errors import (
     UnsupportedDataTypeError,
     VariableNotFoundError,
 )
+from cellestial.util.utilities import _BRIGHT_DUSK
 
 
 def test_heatmap_default_aggregate(adata, markers, group_key):
@@ -1033,3 +1034,31 @@ def test_bin_within_groups_returns_frame_when_it_fits():
         max_rows=20,
     )
     assert result is frame
+
+
+def _group_bar_colors(plot: PlotSpec, group_by: str) -> dict[str, str]:
+    """Return the color that the group bars give each group."""
+    layer = next(
+        layer for layer in plot.as_dict()["layers"] if layer["mapping"].get("color") == group_by
+    )
+    levels = layer["data"][group_by].cat.get_categories().to_list()
+    scale = next(s for s in plot.as_dict()["scales"] if s["aesthetic"] == "color")
+    return dict(zip(levels, scale["values"], strict=False))
+
+
+@pytest.mark.parametrize("function", [cl.heatmap, cl.tracksplot])
+@pytest.mark.parametrize("key", ["group_key", "cluster_key"])
+def test_group_bars_share_the_colors_of_the_embedding(adata, markers, function, key, request):
+    """A group has the same color next to the cells as in `umap`."""
+    group_by = request.getfixturevalue(key)
+    colors = _group_bar_colors(function(adata, keys=markers, group_by=group_by), group_by)
+    levels = cl.umap(adata, group_by).data[group_by].cat.get_categories().to_list()
+    assert colors == dict(zip(levels, _BRIGHT_DUSK, strict=False))
+
+
+def test_heatmap_numbered_groups_stored_as_text_count_upward(adata, markers, cluster_key):
+    """Cluster ids without stored categories still start with the first color."""
+    data = adata.copy()
+    data.obs["text"] = data.obs[cluster_key].astype(str).astype(object)
+    colors = _group_bar_colors(cl.heatmap(data, keys=markers, group_by="text"), "text")
+    assert list(colors) == sorted(colors, key=int)
