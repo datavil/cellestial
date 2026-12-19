@@ -26,11 +26,12 @@ from cellestial.util.utilities import (
 )
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 
 def elbow(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     n_pcs: int | None = None,
     *,
     modality: str | None = None,
@@ -52,7 +53,7 @@ def elbow(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
         Must have PCA results computed beforehand.
     n_pcs : int | None, default=None
@@ -84,7 +85,8 @@ def elbow(
         Only components whose number is a multiple of this value are labeled
         (used when `label=True`). For example, `5` labels PC5, PC10, PC15, ...
     pca_key : str, default='pca'
-        Specific key holding the PCA results.
+        Specific key holding the PCA results. For an Atlas, the name of the
+        embedding, with or without its `X_` prefix.
     **geom_kwargs
         Additional parameters for the `geom_point` layer.
         For more information on geom_point parameters, see:

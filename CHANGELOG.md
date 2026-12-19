@@ -10,7 +10,7 @@ change. Versions absent from the list were never released.
 ## [Unreleased]
 
 ### Added
-- cytoplex `Atlas` support (cytoplex 0.2 or later). `build_frame` and the plots
+- cytoplex `Atlas` support (cytoplex 0.2.1 or later). `build_frame` and the plots
   accept an `Atlas` directly. Genes are named by ID, or by symbol when the symbol
   belongs to one gene, and values come from the default layer. Each frame reads
   only the requested columns, in a single run of the plan.
@@ -18,9 +18,7 @@ change. Versions absent from the list were never released.
   `markers`, `volcano(s)`, `marker_genes`, `marker_genes_dict` and the `markers`
   option rank the genes by `group_by`, the `dendrogram` option clusters the
   groups by the embedding `X_pca`, and `highest_expressed_genes` reads only the
-  genes it draws. `elbow` still needs a conversion,
-  `data.to_anndata(var_names='symbol')`: cytoplex does not expose the variance of
-  a PCA (datavil/cytoplex#47).
+  genes it draws. `elbow` reads the variances cytoplex keeps with a PCA.
 - `markers`, `marker_genes` and `marker_genes_dict` take `group_by`. It is
   required for an `Atlas`. With a stored ranking it is optional, and raises when
   it is not the column the ranking was computed for.

@@ -509,9 +509,29 @@ def test_stored_ranking_checks_group_by(ranked):
             function(ranked, group_by="sample")
 
 
-def test_elbow_points_to_the_conversion(atlas):
-    with pytest.raises(UnsupportedDataTypeError, match="to_anndata"):
-        cl.elbow(atlas)
+def test_elbow_matches_source(atlas, ranked):
+    source = ranked.copy()
+    sc.pp.highly_variable_genes(source, n_top_genes=500)
+    sc.pp.pca(source, n_comps=10, random_state=0)
+    genes = source.var_names[source.var["highly_variable"]].tolist()
+    plan = atlas.select_genes(genes).pca(n_components=10, seed=0, into="X_fresh")
+    expected = cl.elbow(source, n_pcs=8).data
+    for key in ("X_fresh", "fresh"):
+        plotted = cl.elbow(plan, n_pcs=8, pca_key=key).data
+        assert_frame_equal(plotted, expected, check_dtypes=False, abs_tol=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("options", "error", "message"),
+    [
+        ({}, KeyNotFoundError, "variance"),  # an embedding computed elsewhere
+        ({"pca_key": "no"}, KeyNotFoundError, "pca_key"),
+        ({"modality": "rna"}, KeyNotFoundError, "modal"),
+    ],
+)
+def test_elbow_errors(atlas, options, error, message):
+    with pytest.raises(error, match=message):
+        cl.elbow(atlas, **options)
 
 
 def test_unsupported_data_names_atlas():

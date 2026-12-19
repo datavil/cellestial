@@ -16,7 +16,6 @@ from cellestial.util.errors import (
     AmbiguousVariableError,
     InvalidArgumentError,
     KeyNotFoundError,
-    UnsupportedDataTypeError,
     VariableNotFoundError,
     _did_you_mean,
     _unsupported_data_type,
@@ -563,36 +562,6 @@ class _AtlasContainer(_Container):
     def n_observations(self) -> int:
         return self._data.count_cells()
 
-    def select_modality(self, modality: str | None) -> AnnData:
-        """
-        Reject plots that read analysis results an Atlas does not provide.
-
-        Raises
-        ------
-        UnsupportedDataTypeError
-            Always: an Atlas does not provide the variance of its PCA.
-        """
-        self.reject_modality(modality)
-        msg = (
-            "An `Atlas` does not provide the variance of its principal components, which this "
-            "plot needs. Convert it first with `data = data.to_anndata(var_names='symbol')` and "
-            "compute the PCA on that."
-        )
-        raise UnsupportedDataTypeError(msg)
-
-    def reject_modality(self, modality: str | None) -> None:
-        """
-        Reject a `modality`: an Atlas has none.
-
-        Raises
-        ------
-        KeyNotFoundError
-            If a modality is requested.
-        """
-        if modality is not None:
-            msg = f"`modality={modality!r}` was given but an `Atlas` has no modalities. Drop the argument."
-            raise KeyNotFoundError(msg)
-
     def _require_observation_column(self, column: str) -> None:
         """Raise `KeyNotFoundError` when `column` is not an observation column."""
         columns = self.observation_columns()
@@ -660,7 +629,7 @@ class _AtlasContainer(_Container):
         """
         from cytoplex.errors import CytoplexError
 
-        self.reject_modality(modality)
+        self.select_modality(modality)
         if group_by is None:
             msg = (
                 "An `Atlas` stores no gene ranking, so the genes are ranked on request. "
@@ -739,7 +708,7 @@ class _AtlasContainer(_Container):
         Equals the dendrogram computed for an object with the same PCA. Cells
         without a group and groups without cells are left out.
         """
-        self.reject_modality(modality)
+        self.select_modality(modality)
         if use_key is not None:
             msg = (
                 f"`dendrogram_key={use_key!r}` was given but an `Atlas` stores no dendrograms. "
@@ -777,6 +746,38 @@ class _AtlasContainer(_Container):
         holder.obsm["X_pca"] = pl.DataFrame(components).filter(present).to_numpy()
         sc.tl.dendrogram(holder, groupby=group_by, use_rep="X_pca")
         return holder
+
+    def pca_variance_ratio(self, use_key: str) -> NDArray:
+        """
+        Return the variance ratio of each component of a PCA.
+
+        Raises
+        ------
+        KeyNotFoundError
+            If there is no such PCA, or it was stored without its variances.
+
+        Notes
+        -----
+        `use_key` is the name of the embedding, with or without its `X_` prefix.
+        """
+        from cytoplex.errors import CytoplexError
+
+        widths = self.observation_embedding_widths()
+        name = use_key if use_key in widths else f"X_{use_key}"
+        if name not in widths:
+            msg = (
+                f"`pca_key={use_key!r}` names no embedding of the `Atlas` (it has {list(widths)}). "
+                "Pass the name of a PCA, or compute one with `data.pca(seed=0)`."
+            )
+            raise KeyNotFoundError(msg)
+        try:
+            return self._data.embedding(name).variance_ratio()["variance_ratio"].to_numpy()
+        except CytoplexError as error:
+            msg = (
+                f"The embedding `{name}` of the `Atlas` has no variance ratios: {error}\n"
+                "Compute them with `data.pca(seed=0)`."
+            )
+            raise KeyNotFoundError(msg) from error
 
     def highest_expressed(self, n: int) -> pl.DataFrame:
         """

@@ -1094,11 +1094,11 @@ cytoplex `Atlas` support goes through `_AtlasContainer` in `frames/_container.py
 
 **How to apply:**
 - Never add per-column or per-embedding reads to a plot; extend `read_observations` instead.
-- An Atlas stores no results. `_AtlasContainer.ranking` / `.dendrogram` compute them and return a small AnnData in the stored layout, so plot code has one path. `elbow` waits for datavil/cytoplex#47 (PCA variance).
-- cytoplex's ranking reads the layer the latest step wrote, while plotted values read the default layer; the two can differ until `Atlas.default_layer` exists (datavil/cytoplex#48).
+- An Atlas stores no results. `_AtlasContainer.ranking` / `.dendrogram` compute them and return a small AnnData in the stored layout, so plot code has one path. `elbow` reads the variances kept with the PCA (cytoplex 0.2.1 or later; older stores have none).
+- cytoplex's ranking reads the layer the latest step wrote, while plotted values read the default layer; the two can differ, by design.
 - scipy rounds p-values below 1e-307 to zero and cytoplex does not: clip before comparing volcano heights.
 - Explicitly reading a stale column raises; reading the whole table leaves it out.
-- Slow reads on stores with a unique string column per cell are cytoplex's bug (datavil/cytoplex#18); do not work around it here, see [[feedback-cytoplex-issues]].
+- Slow reads on stores with a unique string column per cell were cytoplex's bug, fixed in 0.2.1. For such problems see [[feedback-cytoplex-issues]].
 - Several plots from one Atlas: share one `build_frame` through `frame=`, or `select_genes(ids).collect()`. Per-gene reads cost about 6x one joint read.
 
 ## Source: feedback_cytoplex_issues.md

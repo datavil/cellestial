@@ -73,7 +73,7 @@ pytest-playwright = "^0.8.0"
 spatialdata = ">=0.7,<1.0"
 # ome-zarr-models (via spatialdata) needs it on every Python; poetry drops it on 3.14+.
 pydantic-zarr = {version = ">=0.10,<0.11", python = ">=3.12"}
-cytoplex = "^0.2.0"
+cytoplex = "^0.2.1"
 
 [tool.poetry.group.docs.dependencies]
 sphinx = ">=8.0.0"

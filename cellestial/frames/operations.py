@@ -76,7 +76,7 @@ def _highest_expressed_genes_frame(
 
 
 def _pca_variance_frame(
-    data: AnnData,
+    data: AnnData | Atlas,
     n_pcs: int | None = None,
     component_column: str = "Principal Component",
     variance_column: str = "Variance Ratio",
@@ -89,22 +89,22 @@ def _pca_variance_frame(
             msg = f"PCA variance ratio not found under `{use_key}`. Run PCA first."
             raise KeyNotFoundError(msg)
         variance_ratio = np.asarray(pca_uns["variance_ratio"]).ravel()
-        n_available = variance_ratio.size
-        if n_pcs is not None:
-            if n_pcs > n_available:
-                msg = (
-                    f"Requested n_pcs={n_pcs} components, "
-                    f"but only {n_available} components available."
-                )
-                raise InvalidArgumentError(msg)
-            variance_ratio = variance_ratio[:n_pcs]
-        frame = pl.DataFrame(
-            {
-                component_column: np.arange(1, variance_ratio.size + 1, dtype=np.int64),
-                variance_column: variance_ratio,
-            }
-        )
+    elif _is_atlas(data):
+        variance_ratio = _AtlasContainer(data).pca_variance_ratio(use_key)
     else:
         raise _unsupported_data_type(data, AnnData)
 
-    return frame
+    n_available = variance_ratio.size
+    if n_pcs is not None:
+        if n_pcs > n_available:
+            msg = (
+                f"Requested n_pcs={n_pcs} components, but only {n_available} components available."
+            )
+            raise InvalidArgumentError(msg)
+        variance_ratio = variance_ratio[:n_pcs]
+    return pl.DataFrame(
+        {
+            component_column: np.arange(1, variance_ratio.size + 1, dtype=np.int64),
+            variance_column: variance_ratio,
+        }
+    )

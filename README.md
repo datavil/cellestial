@@ -60,7 +60,7 @@ cl.umap(
   <img src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/first-umap.svg" alt="UMAP coloured by cell type" width="600">
 </p>
 
-A [cytoplex](https://github.com/datavil/cytoplex) `Atlas` (cytoplex 0.2 or later) works the same way. Only the columns a plot needs are read, so the expression matrix never has to fit in memory:
+A [cytoplex](https://github.com/datavil/cytoplex) `Atlas` (cytoplex 0.2.1 or later) works the same way. Only the columns a plot needs are read, so the expression matrix never has to fit in memory:
 
 ```python
 import cytoplex as cp
