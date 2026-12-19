@@ -71,7 +71,7 @@ def dimensionals(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -139,8 +139,9 @@ def dimensionals(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -428,7 +429,7 @@ def umaps(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -493,8 +494,9 @@ def umaps(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -781,7 +783,7 @@ def tsnes(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -846,8 +848,9 @@ def tsnes(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1132,7 +1135,7 @@ def pcas(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -1197,8 +1200,9 @@ def pcas(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1485,7 +1489,7 @@ def expressions(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -1550,8 +1554,9 @@ def expressions(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.

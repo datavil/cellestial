@@ -24,6 +24,7 @@ from cellestial.layers import _modify_axis
 from cellestial.layers.utilities import _reject_constant_color_fill
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
     _drop_nonfinite_rows,
     _filter_groups,
     _reject_renamed_embedding_kwargs,
@@ -59,7 +60,7 @@ def embedding_density(
     drop: Sequence[str] | str | None = None,
     method: Literal["auto", "neighbors", "kde2d"] = "auto",
     adjust: float = 1,
-    size: float = 0.8,
+    size: float | None = None,
     background_color: str | None = "#e6e6e6",
     color_low: str = "#ffeda0",
     color_high: str = "#bd0026",
@@ -102,8 +103,9 @@ def embedding_density(
     adjust : float, default=1
         Multiplies the neighbor radius or the kernel bandwidth.
         Larger values give smoother densities.
-    size : float, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     background_color : str | None, default='#e6e6e6'
         Color of every cell drawn behind each group's panel, so the shape of the
         whole embedding stays visible. Only used with `group_by`; None hides it.
@@ -210,6 +212,8 @@ def embedding_density(
     levels = None if group_by is None else _category_levels(data, frame, group_by)
     frame = _drop_nonfinite_rows(frame, [x, y])
     background = frame.select(x, y)
+    if size is None:
+        size = _automatic_point_size(background, x, y)
 
     if group_by is not None:
         if frame[group_by].dtype.is_numeric():

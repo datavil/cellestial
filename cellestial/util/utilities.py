@@ -594,6 +594,32 @@ def _resolve_midpoint(
     return mid_value
 
 
+def _automatic_point_size(frame: pl.DataFrame, x: str, y: str) -> float:
+    """
+    Return a point size that keeps an embedding readable for any number of cells.
+
+    Notes
+    -----
+    Points share the part of the panel the data covers, counted on a 100 x 100
+    grid, so the size follows the area per cell. Outliers that stretch the axes
+    shrink that part, and the points with it. The factor gives 0.8 for an
+    embedding of 17,000 cells that covers a quarter of the panel. The limits keep
+    a few cells from turning into blobs and millions from fading away.
+    """
+    bins = 100
+    column_bin, row_bin = (
+        # A single value gives 0 / 0, which belongs in the first bin.
+        ((value - value.min()) / (value.max() - value.min()) * bins)
+        .fill_nan(0)
+        .cast(pl.Int64)
+        .clip(upper_bound=bins - 1)
+        for value in (pl.col(x).cast(pl.Float64), pl.col(y).cast(pl.Float64))
+    )
+    covered = frame.select((column_bin * bins + row_bin).n_unique()).item() / bins**2
+    area_per_cell = covered / max(frame.height, 1)
+    return min(max(208 * area_per_cell**0.5, 0.3), 2.0)
+
+
 # The blues of ggrust's dusk palette, light to dark.
 _DUSK_BLUES = ["#b3d4ff", "#70adfb", "#2885ef", "#0161bd", "#004387", "#012854"]
 

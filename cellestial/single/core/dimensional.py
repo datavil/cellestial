@@ -29,6 +29,7 @@ from cellestial.layers.utilities import (
 )
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
     _categorical_scale,
     _collect_aes_columns,
     _color_gradient,
@@ -77,8 +78,8 @@ def _outline_layers(
     """
     if size is None:
         msg = (
-            "`outline=True` needs a constant `size`, but `size` is None or mapped by "
-            "`mapping`.\nPass a number, e.g. `size=0.8`, and drop `size` from `mapping`."
+            "`outline=True` needs a constant `size`, but `size` is mapped by `mapping`.\n"
+            "Drop `size` from `mapping`; pass a number such as `size=0.8` to set it."
         )
         raise InvalidArgumentError(msg)
     if size <= 0:
@@ -157,7 +158,7 @@ def dimensional(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -213,8 +214,9 @@ def dimensional(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`. Useful
@@ -414,20 +416,6 @@ def dimensional(
         x=x, y=y, **({"color": key} if key is not None else {}), **mapping.as_dict()
     )
 
-    # HANDLE: outline (fail early, before building the frame)
-    outline_layers: list[LayerSpec] = []
-    if outline:
-        outline_layers = _outline_layers(
-            layer_mapping=point_mapping,
-            size=None if "size" in mapping.as_dict() else size,
-            outline_width=outline_width,
-            outline_color=outline_color,
-            geom_kwargs=geom_kwargs,
-        )
-        # Like scanpy, outlined points are slightly transparent unless set.
-        if "alpha" not in mapping.as_dict():
-            geom_kwargs.setdefault("alpha", 0.7)
-
     variable_keys: list[str] = []
 
     # Collect the frame columns from the color key, aes refs, and `add_keys`.
@@ -493,9 +481,27 @@ def dimensional(
     frame = _drop_nonfinite_rows(frame, [x, y])
     _validate_tooltips(tooltips, frame)
 
-    # BUILD: scatter plot
+    # HANDLE: point size, a mapped one wins
     if "size" in mapping.as_dict():
         size = None
+    elif size is None:
+        size = _automatic_point_size(frame, x, y)
+
+    # HANDLE: outline
+    outline_layers: list[LayerSpec] = []
+    if outline:
+        outline_layers = _outline_layers(
+            layer_mapping=point_mapping,
+            size=size,
+            outline_width=outline_width,
+            outline_color=outline_color,
+            geom_kwargs=geom_kwargs,
+        )
+        # Like scanpy, outlined points are slightly transparent unless set.
+        if "alpha" not in mapping.as_dict():
+            geom_kwargs.setdefault("alpha", 0.7)
+
+    # BUILD: scatter plot
     scttr = ggplot(data=frame)
     for layer in outline_layers:
         scttr += layer

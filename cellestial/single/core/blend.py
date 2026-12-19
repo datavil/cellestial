@@ -31,6 +31,7 @@ from cellestial.layers.utilities import _reject_constant_color_fill
 from cellestial.single.core.subdimensional import expression
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
     _drop_nonfinite_rows,
     _reject_removed_variable_keys,
     _reject_renamed_embedding_kwargs,
@@ -67,7 +68,7 @@ def blend(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
@@ -99,8 +100,9 @@ def blend(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     tooltips : {'none'} | Sequence[str] | FeatureSpec | None, default=None
         Tooltips to show when hovering over the points.
         Accepts Sequence[str] or result of `layer_tooltips()` for more complex tooltips.
@@ -247,6 +249,8 @@ def blend(
         metadata_columns=metadata_columns,
     )
     frame = _drop_nonfinite_rows(frame, [x, y, first_key, second_key])
+    if size is None:
+        size = _automatic_point_size(frame, x, y)
     frame = frame.with_columns(
         _blend_color(
             _scaled(pl.col(first_key)),

@@ -32,7 +32,7 @@ def umap(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -85,8 +85,9 @@ def umap(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -271,7 +272,7 @@ def tsne(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -324,8 +325,9 @@ def tsne(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -510,7 +512,7 @@ def pca(
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -563,8 +565,9 @@ def pca(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -750,7 +753,7 @@ def expression(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -803,8 +806,9 @@ def expression(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the data: the more cells share the
+        covered part of the panel, the smaller the points.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
