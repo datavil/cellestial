@@ -125,9 +125,9 @@ def volcano(
         Additional aesthetic mappings, the result of `aes()`. Merged on top of
         the default `aes(x=logfoldchange, y=negative_log_pvalue, color=significance)`.
     color_up : str, default='#c61c71'
-        Color for significantly up-regulated points (brick red).
+        Color for significantly up-regulated points (cherry).
     color_down : str, default='#2f86e8'
-        Color for significantly down-regulated points (soft cornflower blue).
+        Color for significantly down-regulated points (blue).
     color_nonsignificant : str, default='#bebebe'
         Color for non-significant points (medium gray).
     size : float, default=2.0
