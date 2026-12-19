@@ -14,8 +14,6 @@ from ggrust import (
     geom_polygon,
     ggplot,
     ggtb,
-    scale_color_brewer,
-    scale_fill_brewer,
     scale_y_reverse,
 )
 from ggrust.plot.core import FeatureSpec, PlotSpec
@@ -30,6 +28,7 @@ from cellestial.single.core.dimensional import _KEY_COLOR_HINT
 from cellestial.spatial.utilities import _reject_renamed_greyscale, _spatial_components
 from cellestial.themes import _THEME_SPATIAL
 from cellestial.util import (
+    _categorical_scale,
     _collect_aes_columns,
     _color_gradient,
     _drop_nonfinite_rows,
@@ -96,7 +95,7 @@ def spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str = "#1e76d9",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     **geom_kwargs,
 ) -> PlotSpec:
@@ -195,7 +194,7 @@ def spatial(
     color_mid : str | None, default=None
         Color for mid values in the continuous gradient. When None, the scale
         falls back to a 2-color gradient between color_low and color_high.
-    color_high : str, default='#377eb8'
+    color_high : str, default='#1e76d9'
         Color for high values in the continuous gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the continuous color gradient.
@@ -380,7 +379,7 @@ def _spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str = "#1e76d9",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -554,7 +553,7 @@ def _spatial(
         )
         if key is not None:
             if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-                sptl += scale_fill_brewer(palette="Set2")
+                sptl += _categorical_scale(frame[key], "fill")
             elif frame[key].dtype.is_numeric():
                 sptl += _fill_gradient(
                     frame[key],
@@ -580,7 +579,7 @@ def _spatial(
         )
         if key is not None:
             if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-                sptl += scale_color_brewer(palette="Set2")
+                sptl += _categorical_scale(frame[key], "color")
             elif frame[key].dtype.is_numeric():
                 sptl += _color_gradient(
                     frame[key],

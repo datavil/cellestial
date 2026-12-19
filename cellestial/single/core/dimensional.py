@@ -16,7 +16,6 @@ from ggrust import (
     ggplot,
     ggtb,
     labs,
-    scale_color_brewer,
 )
 from ggrust.plot.core import FeatureSpec, LayerSpec, PlotSpec
 from mudata import MuData
@@ -30,6 +29,7 @@ from cellestial.layers.utilities import (
 )
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _categorical_scale,
     _collect_aes_columns,
     _color_gradient,
     _drop_nonfinite_rows,
@@ -168,7 +168,7 @@ def dimensional(
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str = "#1e76d9",
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -514,7 +514,7 @@ def dimensional(
     if key is not None:
         # CASE1 ---------------------- CATEGORICAL DATA ----------------------
         if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-            scttr += scale_color_brewer(palette="Set2")
+            scttr += _categorical_scale(frame[key], "color")
 
         # CASE2 ---------------------- CONTINUOUS DATA ----------------------
         elif frame[key].dtype.is_numeric():

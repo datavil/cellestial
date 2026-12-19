@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 from ggrust.plot.core import FeatureSpec
 
+import cellestial as cl
 from cellestial.util.errors import (
     CellestialWarning,
     KeyNotFoundError,
@@ -19,6 +20,7 @@ from cellestial.util.utilities import (
     _are_variable_features,
     _are_variables,
     _build_tooltips,
+    _categorical_scale,
     _color_gradient,
     _determine_axis,
     _drop_nonfinite_rows,
@@ -107,6 +109,25 @@ def test_range_inclusive_small_range():
 def test_range_inclusive_zero_range():
     result = _range_inclusive(5.0, 5.0, 3)
     assert result == [5.0]
+
+
+# ---- _categorical_scale ----
+
+
+@pytest.mark.parametrize("aesthetic", ["color", "fill"])
+@pytest.mark.parametrize(("count", "kind"), [(30, "color_dusk"), (31, "color_hue")])
+def test_categorical_scale_falls_back_above_the_palette(aesthetic, count, kind):
+    """Only categories that occur count; nulls and unused ones do not."""
+    names = [str(index) for index in range(40)]
+    series = pl.Series([*names[:count], None], dtype=pl.Enum(names))
+    scale = _categorical_scale(series, aesthetic).as_dict()
+    assert (scale["aesthetic"], scale["scale_mapper_kind"]) == (aesthetic, kind)
+
+
+def test_umap_draws_more_categories_than_the_palette(adata):
+    """`leiden_res_2.00` has 35 clusters, more than the dusk palette's 30 colors."""
+    assert adata.obs["leiden_res_2.00"].nunique() > 30
+    assert "<svg" in cl.umap(adata, "leiden_res_2.00").to_svg()
 
 
 # ---- _color_gradient ----

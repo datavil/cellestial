@@ -26,9 +26,13 @@ from ggrust import (
     guides,
     layer_tooltips,
     scale_color_continuous,
+    scale_color_dusk,
     scale_color_gradient2,
+    scale_color_hue,
     scale_fill_continuous,
+    scale_fill_dusk,
     scale_fill_gradient2,
+    scale_fill_hue,
 )
 from ggrust.plot.core import FeatureSpec
 from mudata import MuData
@@ -586,6 +590,20 @@ def _resolve_midpoint(
         raise InvalidArgumentError(msg)
 
     return mid_value
+
+
+def _categorical_scale(series: pl.Series, aesthetic: Literal["color", "fill"]) -> FeatureSpec:
+    """
+    Return the default scale of a categorical column.
+
+    Notes
+    -----
+    The dusk palette has 30 colors and refuses more categories, so a column with
+    more falls back to evenly spaced hues.
+    """
+    if series.drop_nulls().n_unique() > 30:
+        return scale_color_hue() if aesthetic == "color" else scale_fill_hue()
+    return scale_color_dusk() if aesthetic == "color" else scale_fill_dusk()
 
 
 def _color_gradient(

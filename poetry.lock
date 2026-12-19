@@ -8337,4 +8337,4 @@ spatial = ["spatialdata", "spatialdata"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "1af96ad74d063604eb51da3e5f9fa5685e4817b34d383efa986f4c8fc053529b"
+content-hash = "32827c9c500cef0ecf6b2d5a26798c4c6f60b39179cf195b76d861558f5cf9d6"

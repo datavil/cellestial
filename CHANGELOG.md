@@ -23,6 +23,17 @@ change. Versions absent from the list were never released.
   required for an `Atlas`. With a stored ranking it is optional, and raises when
   it is not the column the ranking was computed for.
 
+### Changed
+- Embedding plots (`umap`, `pca`, `tsne`, `expression`, `dimensional` and their
+  grids) and spatial plots have new default colors. Categories use ggrust's dusk
+  palette, or evenly spaced hues above its 30 colors, instead of Set2. Numbers
+  run from grey to dusk's middle blue: the default of `color_high` is now
+  `#1e76d9` (was `#377eb8`). For the former look add
+  `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
+
+### Dependencies
+- ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`), for the dusk palette.
+
 ### Fixed
 - `volcano` and `volcanos` accept a prefixed MuData column
   (`group_by="rna:leiden"`), which raised a `KeyError`.
