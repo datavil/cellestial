@@ -25,7 +25,11 @@ from cellestial.layers.utilities import (
     _reject_constant_over_mapping,
 )
 from cellestial.single.core.dimensional import _KEY_COLOR_HINT
-from cellestial.spatial.utilities import _reject_renamed_greyscale, _spatial_components
+from cellestial.spatial.utilities import (
+    _automatic_spot_size,
+    _reject_renamed_greyscale,
+    _spatial_components,
+)
 from cellestial.themes import _THEME_SPATIAL
 from cellestial.util import (
     _categorical_scale,
@@ -82,7 +86,7 @@ def spatial(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -167,8 +171,10 @@ def spatial(
         Crop the plot to a region given as `(left, right, top, bottom)`.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    size : float | None, default=1.5
-        Spot size.
+    size : float | None, default=None
+        Spot size. `None` makes spots 0.9 times as wide as the typical distance
+        between neighbors, so they nearly touch and follow the size and `crop` of
+        the plot. For polygons it is the outline width, 1.5 with `None`.
     alpha : float, default=1.0
         Alpha (transparency) of the spots.
     groups : str | Sequence[str] | None, default=None
@@ -369,7 +375,7 @@ def _spatial(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     groups: Sequence[str] | str | None = None,
     drop: Sequence[str] | str | None = None,
@@ -539,6 +545,13 @@ def _spatial(
 
     if "size" in mapping.as_dict():
         size = None
+    elif size is None:
+        if not is_polygon and spot_coordinates is not None:
+            size = _automatic_spot_size(spot_coordinates)
+        if size is None:
+            size = 1.5
+        else:
+            geom_kwargs.setdefault("size_unit", "x")
 
     if is_polygon:
         sptl += geom_polygon(

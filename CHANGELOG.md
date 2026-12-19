@@ -36,6 +36,10 @@ change. Versions absent from the list were never released.
   `size` is now `None` (was `0.8`), which picks a size from 0.1 to 4 from the
   number of cells, e.g. 4 for 300 cells, 1.3 for 17,000 and 0.1 for a million.
   Pass `size=0.8` for the former look.
+- The spots of `spatial` and `spatials` fit the data: `size` is now `None` (was
+  `1.5`), which makes them 0.9 times as wide as the typical distance between
+  neighbors. They nearly touch at any figure size and `crop`. Polygon outlines
+  keep their width. Pass `size=1.5` for the former look.
 - `outline=True` keeps a crisp line around points smaller than 0.75: their outline
   is as wide as that of 0.75 points.
 

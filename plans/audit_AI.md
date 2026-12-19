@@ -387,3 +387,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `_AtlasContainer.pca_variance_ratio`, `_pca_variance_frame` (Atlas branch) | Claude Opus 5.5 |  |
 | `_categorical_scale` (`_BRIGHT_DUSK` palette, hues above 30 categories), used by `dimensional`, `spatial` | Claude Opus 5.5 |  |
 | `_automatic_point_size` (equal total volume up to 17,000 cells, then down to 0.1 at a million), minimum width in `_outline_layers`, used by `dimensional`, `blend`, `embedding_density` | Claude Opus 5.5 |  |
+| `_automatic_spot_size` (0.9 of the median distance to six neighbors, in axis units), upright image extent, used by `spatial`, `spatials` | Claude Opus 5.5 |  |

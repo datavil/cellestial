@@ -56,7 +56,7 @@ def spatials(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -151,8 +151,10 @@ def spatials(
         Crop the plot to a region given as `(left, right, top, bottom)`.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    size : float | None, default=1.5
-        Spot size.
+    size : float | None, default=None
+        Spot size. `None` makes spots 0.9 times as wide as the typical distance
+        between neighbors, so they nearly touch and follow the size and `crop` of
+        the plot. For polygons it is the outline width, 1.5 with `None`.
     alpha : float, default=1.0
         Alpha (transparency) of the spots.
     groups : str | Sequence[str] | None, default=None

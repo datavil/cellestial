@@ -41,6 +41,7 @@
 - [Project: Layer 0 carries the mapping](project_layer_zero_mapping.md) — Deferred `+` layers read aesthetics from layer 0; underlays (e.g. `outline=True`) must carry the main mapping with constants overriding
 - [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns slow every read
 - [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
+- [Project: ggrust mirrors images on a reversed axis](project_ggrust_image_reversed_axis.md) — `geom_imshow` + `scale_y_reverse` draws upside down; spatial passes a flipped `extent`
 
 
 ---
@@ -1115,3 +1116,18 @@ When a problem seems to stem from cytoplex, open an issue at datavil/cytoplex in
 **Why:** cytoplex is in its infancy and by the same author; it should be fixed at the source (user, 2026-12-13).
 
 **How to apply:** confirm on cytoplex's current `main`, check `deviations.md` and existing issues first, and follow the issue format in cytoplex's AGENTS.md ("Bugs: open an issue"). See [[project-atlas-container]].
+
+## Source: project_ggrust_image_reversed_axis.md
+
+---
+name: project_ggrust_image_reversed_axis
+description: ggrust mirrors geom_imshow under scale_y_reverse (lets-plot kept it upright); spatial passes a flipped extent
+metadata:
+  type: project
+---
+
+ggrust draws `geom_imshow` upside down when the y axis is reversed; lets-plot kept the image upright. `spatial` therefore passes `extent=[-0.5, width - 0.5, height - 0.5, -0.5]` so the first row sits at y = 0.
+
+**Why:** tissue images were upside down under correct spots from 0.61.0 to 1.0.2, unnoticed because tests only checked specs.
+
+**How to apply:** check image plots by rendering real tissue and comparing spots with the tissue edge. `test_spatial_image_is_upright_under_the_spots` fails if ggrust changes this. Spot size uses `size_unit="x"` (axis units), so it follows `ggsize` and `crop`.

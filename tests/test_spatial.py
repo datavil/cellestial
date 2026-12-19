@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from anndata import AnnData
+from ggrust import aes
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
 from PIL import Image
@@ -19,6 +20,7 @@ from xarray import DataArray
 
 import cellestial as cl
 from cellestial.spatial.utilities import (
+    _automatic_spot_size,
     _image_to_yxc,
     _resolve_coordinate_system,
     _resolve_image_name,
@@ -840,3 +842,75 @@ def test_spatial_image_is_upright_under_the_spots(grayscale):
 
     spots = [float(y) for y in re.findall(r"<circle[^>]*cy=\"([^\"]+)\"", svg)]
     assert spots[0] < spots[1]
+
+
+def _grid(spacing: float, n: int = 20) -> np.ndarray:
+    """Return a hexagonal grid of spots, as on a Visium slide."""
+    rows, columns = np.divmod(np.arange(n * n), n)
+    return np.column_stack([(columns + rows % 2 / 2) * spacing, rows * spacing * 3**0.5 / 2])
+
+
+def _spots(coordinates: np.ndarray) -> AnnData:
+    groups = pd.Categorical(["a", "b"] * (len(coordinates) // 2) + ["a"] * (len(coordinates) % 2))
+    data = AnnData(
+        np.ones((len(coordinates), 1), dtype="float32"), obs=pd.DataFrame({"group": groups})
+    )
+    data.obs_names = data.obs_names.astype(str)
+    data.obsm["spatial"] = coordinates
+    return data
+
+
+@pytest.mark.parametrize("spacing", [0.01, 7.0, 140.0])
+def test_automatic_spot_size_follows_the_grid_spacing(spacing):
+    assert _automatic_spot_size(_grid(spacing)) == pytest.approx(0.9 * spacing, rel=1e-6)
+
+
+def test_automatic_spot_size_ignores_missing_positions_and_depth():
+    grid = np.vstack([_grid(7.0), [[np.nan, 1.0]]])
+    stacked = np.column_stack([grid, np.arange(len(grid)) * 100.0])
+    assert _automatic_spot_size(stacked) == pytest.approx(6.3)
+
+
+def test_automatic_spot_size_counts_shared_positions_once():
+    """Samples joined into one object often share the slide positions."""
+    assert _automatic_spot_size(np.vstack([_grid(10.0)] * 3)) == pytest.approx(9.0)
+
+
+@pytest.mark.parametrize("coordinates", [np.zeros((0, 2)), np.ones((1, 2)), np.ones((20, 2))])
+def test_automatic_spot_size_without_a_spacing(coordinates):
+    """Nothing to measure: the plot falls back to a fixed size."""
+    assert _automatic_spot_size(coordinates) is None
+    layer = cl.spatial(_spots(coordinates), tooltips="none").as_dict()["layers"][0]
+    assert layer["size"] == 1.5
+    assert "size_unit" not in layer
+
+
+def test_spatial_size_defaults_to_the_spacing():
+    data = _spots(_grid(10.0))
+    layer = cl.spatial(data, "group").as_dict()["layers"][0]
+    assert (layer["size"], layer["size_unit"]) == (pytest.approx(9.0), "x")
+    # Hiding groups leaves the size of the spots that stay alone.
+    kept = cl.spatial(data, "group", groups="a").as_dict()["layers"][0]
+    assert kept["size"] == layer["size"]
+
+    fixed = cl.spatial(data, "group", size=1.5).as_dict()["layers"][0]
+    assert fixed["size"] == 1.5
+    assert "size_unit" not in fixed
+
+
+def test_spatial_size_mapping_and_polygons_keep_their_sizes(data_polygons):
+    data = _spots(_grid(10.0))
+    data.obs["score"] = np.arange(data.n_obs, dtype=float)
+    mapped = cl.spatial(data, mapping=aes(size="score")).as_dict()["layers"][0]
+    assert mapped.get("size") is None
+    assert "size_unit" not in mapped
+    polygon = cl.spatial(data_polygons, polygon=True, image=False).as_dict()["layers"][0]
+    assert polygon["size"] == 1.5
+    assert "size_unit" not in polygon
+
+
+def test_spatials_default_size_matches_spatial():
+    data = _spots(_grid(10.0))
+    for figure in cl.spatials(data, ["group", "group"]).as_dict()["figures"]:
+        layer = figure["layers"][0]
+        assert (layer["size"], layer["size_unit"]) == (pytest.approx(9.0), "x")
