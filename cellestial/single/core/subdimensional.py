@@ -87,7 +87,7 @@ def umap(
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -157,7 +157,8 @@ def umap(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -327,7 +328,7 @@ def tsne(
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -397,7 +398,8 @@ def tsne(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -567,7 +569,7 @@ def pca(
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -637,7 +639,8 @@ def pca(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -808,7 +811,7 @@ def expression(
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -872,7 +875,8 @@ def expression(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None

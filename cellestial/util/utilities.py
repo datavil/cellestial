@@ -9,6 +9,7 @@ __lazy_modules__ = [
 ]
 
 import inspect
+import math
 import re
 import sys
 import warnings
@@ -600,12 +601,17 @@ def _automatic_point_size(count: int) -> float:
 
     Notes
     -----
-    Points are treated as balls that share one total volume, so the size follows
-    the cube root of the number of cells: 1.3 for 17,000 cells, half of that for
-    eight times as many. The limits keep a few cells from hiding each other and
-    tens of millions from fading away.
+    Up to 17,000 cells the points are treated as balls that share one total
+    volume, so the size follows the cube root of the number of cells. Beyond that
+    such points would merge into solid shapes, so the size falls faster and
+    reaches 0.1 at a million cells. The limits keep a few cells from hiding each
+    other and many millions from fading away.
     """
-    size = 1.3 * (17_000 / max(count, 1)) ** (1 / 3)
+    reference_count, reference_size = 17_000, 1.3
+    exponent = 1 / 3
+    if count > reference_count:
+        exponent = math.log(reference_size / 0.1) / math.log(1_000_000 / reference_count)
+    size = reference_size * (reference_count / max(count, 1)) ** exponent
     return min(max(size, 0.1), 4.0)
 
 

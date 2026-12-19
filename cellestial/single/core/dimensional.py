@@ -126,8 +126,10 @@ def _outline_layers(
         raise InvalidArgumentError(msg)
     outline_color_value, gap_color_value = outline_color
 
-    gap_size = size + 2 * size * gap_fraction
-    outline_size = gap_size + 2 * size * outline_fraction
+    # Below 0.75 the rim is thinner than a pixel and shows between the points.
+    reference_size = max(size, 0.75)
+    gap_size = reference_size * (1 + 2 * gap_fraction)
+    outline_size = gap_size + 2 * reference_size * outline_fraction
     # Match the point shape so the rim follows the points' silhouette.
     shared = {k: v for k, v in geom_kwargs.items() if k in ("shape", "stroke")}
     return [
@@ -216,7 +218,7 @@ def dimensional(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`. Useful
@@ -287,7 +289,8 @@ def dimensional(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None

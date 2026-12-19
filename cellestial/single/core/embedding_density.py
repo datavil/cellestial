@@ -105,7 +105,7 @@ def embedding_density(
         Larger values give smoother densities.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     background_color : str | None, default='#e6e6e6'
         Color of every cell drawn behind each group's panel, so the shape of the
         whole embedding stays visible. Only used with `group_by`; None hides it.

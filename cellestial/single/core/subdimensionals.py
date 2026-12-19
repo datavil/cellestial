@@ -141,7 +141,7 @@ def dimensionals(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -214,7 +214,8 @@ def dimensionals(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     share_labels : bool, default=False
@@ -496,7 +497,7 @@ def umaps(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -569,7 +570,8 @@ def umaps(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     share_labels : bool, default=False
@@ -850,7 +852,7 @@ def tsnes(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -922,7 +924,8 @@ def tsnes(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     share_labels : bool, default=False
@@ -1202,7 +1205,7 @@ def pcas(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1274,7 +1277,8 @@ def pcas(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     share_labels : bool, default=False
@@ -1556,7 +1560,7 @@ def expressions(
         If None, the embedding matching the plot type is used.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the shared
         frame, on top of those inferred from `keys`, `mapping`, and `tooltips`.
@@ -1620,7 +1624,8 @@ def expressions(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     share_labels : bool, default=False

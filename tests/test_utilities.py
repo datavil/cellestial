@@ -116,7 +116,7 @@ def test_range_inclusive_zero_range():
 
 
 def test_automatic_point_size_keeps_the_total_volume():
-    counts = [1_000, 17_000, 100_000, 1_000_000]
+    counts = [1_000, 2_700, 8_000, 17_000]
     volumes = [count * _automatic_point_size(count) ** 3 for count in counts]
     assert volumes == pytest.approx([volumes[0]] * len(counts))
     assert _automatic_point_size(17_000) == pytest.approx(1.3)
@@ -125,6 +125,13 @@ def test_automatic_point_size_keeps_the_total_volume():
 @pytest.mark.parametrize(("count", "size"), [(0, 4.0), (1, 4.0), (300, 4.0), (10**8, 0.1)])
 def test_automatic_point_size_is_limited(count, size):
     assert _automatic_point_size(count) == size
+
+
+def test_automatic_point_size_falls_to_a_tenth_at_a_million_cells():
+    sizes = [_automatic_point_size(count) for count in (17_000, 17_001, 100_000, 1_000_000)]
+    assert sizes == sorted(sizes, reverse=True)
+    assert sizes[1] == pytest.approx(1.3, rel=1e-3)
+    assert sizes[-1] == pytest.approx(0.1)
 
 
 def test_embedding_plots_use_the_automatic_size_unless_given(adata):

@@ -102,7 +102,7 @@ def blend(
         e.g., (1, 2) for UMAP1 and UMAP2.
     size : float | None, default=None
         The size of the points. `None` fits it to the number of cells, from 4 for
-        a few hundred down to 0.1 for tens of millions.
+        a few hundred down to 0.1 for a million.
     tooltips : {'none'} | Sequence[str] | FeatureSpec | None, default=None
         Tooltips to show when hovering over the points.
         Accepts Sequence[str] or result of `layer_tooltips()` for more complex tooltips.

@@ -33,8 +33,10 @@ change. Versions absent from the list were never released.
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
 - The points of embedding plots, `blend` and `embedding_density` fit the data:
   `size` is now `None` (was `0.8`), which picks a size from 0.1 to 4 from the
-  number of cells: 1.3 for 17,000 cells, half of that for eight times as many.
+  number of cells, e.g. 4 for 300 cells, 1.3 for 17,000 and 0.1 for a million.
   Pass `size=0.8` for the former look.
+- `outline=True` keeps a crisp line around points smaller than 0.75: their outline
+  is as wide as that of 0.75 points.
 
 ### Dependencies
 - ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`), for the dusk palette.
