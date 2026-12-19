@@ -27,15 +27,15 @@ from ggrust import (
     guides,
     layer_tooltips,
     scale_color_continuous,
-    scale_color_dusk,
     scale_color_gradient2,
     scale_color_gradientn,
     scale_color_hue,
+    scale_color_manual,
     scale_fill_continuous,
-    scale_fill_dusk,
     scale_fill_gradient2,
     scale_fill_gradientn,
     scale_fill_hue,
+    scale_fill_manual,
 )
 from ggrust.plot.core import FeatureSpec
 from mudata import MuData
@@ -619,18 +619,57 @@ def _automatic_point_size(count: int) -> float:
 _DUSK_BLUES = ["#b3d4ff", "#70adfb", "#2885ef", "#0161bd", "#004387", "#012854"]
 
 
+# The default colors of categories: the orange and blue of dusk, brightened so that
+# tiny points stay vivid. The first eight also stay apart for color-blind readers,
+# so keep the order.
+_BRIGHT_DUSK = [
+    "#f5781e",
+    "#2f86e8",
+    "#c61c71",
+    "#42ec97",
+    "#ff97ff",
+    "#ffbd00",
+    "#00b3a1",
+    "#a168b3",
+    "#ec4c68",
+    "#5e55e3",
+    "#71d0c6",
+    "#ff7b8e",
+    "#a139bd",
+    "#b34c42",
+    "#ff68c6",
+    "#4ca1bd",
+    "#55c6ff",
+    "#d08e5e",
+    "#1c7b97",
+    "#d04297",
+    "#f6bd71",
+    "#4c9771",
+    "#ffa109",
+    "#bd71ff",
+    "#aac655",
+    "#7b84d9",
+    "#84aaec",
+    "#f6a1aa",
+    "#718e00",
+    "#bd8409",
+]
+
+
 def _categorical_scale(series: pl.Series, aesthetic: Literal["color", "fill"]) -> FeatureSpec:
     """
     Return the default scale of a categorical column.
 
     Notes
     -----
-    The dusk palette has 30 colors and refuses more categories, so a column with
-    more falls back to evenly spaced hues.
+    The palette has 30 colors, so a column with more categories falls back to
+    evenly spaced hues.
     """
-    if series.drop_nulls().n_unique() > 30:
+    if series.drop_nulls().n_unique() > len(_BRIGHT_DUSK):
         return scale_color_hue() if aesthetic == "color" else scale_fill_hue()
-    return scale_color_dusk() if aesthetic == "color" else scale_fill_dusk()
+    if aesthetic == "color":
+        return scale_color_manual(values=_BRIGHT_DUSK)
+    return scale_fill_manual(values=_BRIGHT_DUSK)
 
 
 def _color_gradient(

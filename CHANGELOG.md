@@ -25,9 +25,10 @@ change. Versions absent from the list were never released.
 
 ### Changed
 - Embedding plots (`umap`, `pca`, `tsne`, `expression`, `dimensional` and their
-  grids) and spatial plots have new default colors. Categories use ggrust's dusk
-  palette, or evenly spaced hues above its 30 colors, instead of Set2. Numbers
-  run from grey through dusk's blues, light to dark: the default of `color_high`
+  grids) and spatial plots have new default colors. Categories use bright
+  dusk, a palette of 30 vivid colors that starts with orange and blue, or evenly
+  spaced hues above 30 categories, instead of Set2. Numbers run from grey through
+  the blues of ggrust's dusk palette, light to dark: the default of `color_high`
   is now `None` (was `#377eb8`). The grey of embedding plots is softer: `color_low`
   is `#ececec` (was `#e6e6e6`). For the former look add
   `scale_color_brewer(palette="Set2")` or pass `color_high="#377eb8"`.
@@ -39,7 +40,7 @@ change. Versions absent from the list were never released.
   is as wide as that of 0.75 points.
 
 ### Dependencies
-- ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`), for the dusk palette.
+- ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`).
 
 ### Fixed
 - `volcano` and `volcanos` accept a prefixed MuData column

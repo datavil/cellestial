@@ -451,7 +451,7 @@ type: project
 
 ## single/core/dimensional.py + subdimensional.py + subdimensionals.py
 
-- `dimensional(data, key, dimensions, xy, ...)` — Core dim-reduction plot; handles categorical (dusk) vs continuous (gradient) color; axis_type: None/axis/arrow; legend_ondata at centroids
+- `dimensional(data, key, dimensions, xy, ...)` — Core dim-reduction plot; handles categorical (bright dusk) vs continuous (gradient) color; axis_type: None/axis/arrow; legend_ondata at centroids
 - `umap()`, `tsne()`, `pca()` — Wrappers calling dimensional() with preset dimensions param
 - `expression(key)` — Like umap but validates key is a gene; defaults axis_type="arrow"
 - `dimensionals(data, keys, ...)` — Grid: one dimensional plot per key
@@ -569,7 +569,7 @@ interactive: bool = False
 ### Color/fill parameters
 - Geom level: `geom_fill`, `geom_color`, `point_color`
 - Scale level: `color_low`, `color_mid`, `color_high`, `midpoint`
-- Discrete: `_categorical_scale(series, aesthetic)`: dusk palette, evenly spaced hues above 30 categories (dusk raises there)
+- Discrete: `_categorical_scale(series, aesthetic)`: `_BRIGHT_DUSK` (30 colors, order matters: first 8 are color-blind safe), evenly spaced hues above 30 categories
 - Continuous: `_color_gradient()` for expression/numeric data
 
 ### Default naming parameters
@@ -598,7 +598,7 @@ variable_id_column: str = "Variable"      # gene identifier column
   helpers were removed.
 
 ## Color logic
-- **Categorical key** → `_categorical_scale(...)` (dusk; numbers run grey through the dusk blues)
+- **Categorical key** → `_categorical_scale(...)` (bright dusk; numbers run grey through the dusk blues)
 - **Continuous key** → `_color_gradient(low, mid, high, midpoint)`
   - 2-color: `scale_color_continuous(low, high)`
   - 3-color: `scale_color_gradient2(low, mid, high, midpoint)`

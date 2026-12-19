@@ -15,6 +15,7 @@ from cellestial.util.errors import (
 )
 from cellestial.util.operations import retrieve
 from cellestial.util.utilities import (
+    _BRIGHT_DUSK,
     _are_observation_features,
     _are_observations,
     _are_variable_features,
@@ -144,17 +145,22 @@ def test_embedding_plots_use_the_automatic_size_unless_given(adata):
 
 
 @pytest.mark.parametrize("aesthetic", ["color", "fill"])
-@pytest.mark.parametrize(("count", "kind"), [(30, "color_dusk"), (31, "color_hue")])
-def test_categorical_scale_falls_back_above_the_palette(aesthetic, count, kind):
+def test_categorical_scale_falls_back_above_the_palette(aesthetic):
     """Only categories that occur count; nulls and unused ones do not."""
     names = [str(index) for index in range(40)]
-    series = pl.Series([*names[:count], None], dtype=pl.Enum(names))
-    scale = _categorical_scale(series, aesthetic).as_dict()
-    assert (scale["aesthetic"], scale["scale_mapper_kind"]) == (aesthetic, kind)
+
+    def scale(count: int) -> dict:
+        series = pl.Series([*names[:count], None], dtype=pl.Enum(names))
+        return _categorical_scale(series, aesthetic).as_dict()
+
+    assert len(set(_BRIGHT_DUSK)) == 30
+    assert scale(30) == {"aesthetic": aesthetic, "values": _BRIGHT_DUSK}
+    assert scale(31)["scale_mapper_kind"] == "color_hue"
+    assert scale(31)["aesthetic"] == aesthetic
 
 
 def test_umap_draws_more_categories_than_the_palette(adata):
-    """`leiden_res_2.00` has 35 clusters, more than the dusk palette's 30 colors."""
+    """`leiden_res_2.00` has 35 clusters, more than the palette's 30 colors."""
     assert adata.obs["leiden_res_2.00"].nunique() > 30
     assert "<svg" in cl.umap(adata, "leiden_res_2.00").to_svg()
 
