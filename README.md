@@ -53,7 +53,7 @@ cl.umap(
     key="cell_type_lvl1",
     axis_type="arrow",
     legend_ondata=True,
-) + scale_color_hue()
+)
 ```
 
 <p align="center">
@@ -131,15 +131,13 @@ outlined = cl.umap(
     data,
     key="cell_type_lvl1",
     axis_type="arrow",
-    size=1.5,
     legend_ondata=True,
-) + scale_color_hue() + cl.cluster_outlines(groups=["Lymphocytes", "B Cells"])
+) + cl.cluster_outlines(groups=["Lymphocytes", "B Cells"])
 
 streamed = cl.umap(
     velocity_data,
     key="clusters_coarse",
     axis_type="arrow",
-    size=4,
     alpha=0.4,
     legend_ondata=True,
     ondata_color="black",
@@ -182,7 +180,7 @@ cl.heatmap(
     group_bars_labels=True,
     dendrogram=True,
     dendrogram_size=1,
-) + scale_fill_viridis()
+)
 ```
 
 </details>
