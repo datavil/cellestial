@@ -73,7 +73,7 @@ def blend(
     interactive: bool = False,
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
-    colors: tuple[str, str] | Sequence[str] = ("#ff0000", "#00ff00"),
+    colors: tuple[str, str] | Sequence[str] = ("#ee3a12", "#62c410"),
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
     arrow_size: float = 1,
@@ -113,7 +113,7 @@ def blend(
         The name to give to barcode (or index) column in the dataframe.
     color_low : str, default='#e6e6e6'
         Hex color of cells that express neither feature.
-    colors : tuple[str, str] | Sequence[str], default=('#ff0000', '#00ff00')
+    colors : tuple[str, str] | Sequence[str], default=('#ee3a12', '#62c410')
         Hex colors of the first and the second feature at their highest expression.
     axis_type : {'axis', 'arrow'} | None
         Whether to use regular axis or arrows as the axis.

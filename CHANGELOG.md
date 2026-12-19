@@ -40,6 +40,8 @@ change. Versions absent from the list were never released.
 - `stacked_violin` runs from grey through the blues of the embedding plots, like
   `dotplot`: `color_low` is `#ececec` (was `#F5F5F5`) and `color_high` is `None`
   (was `#00008B`).
+- `blend` uses a calmer red and green, `colors=("#ee3a12", "#62c410")` (was
+  `("#ff0000", "#00ff00")`), so cells with both features turn a brighter yellow.
 - `embedding_density` runs from yellow through orange and cherry to plum:
   `color_low` is `#ffe9a8` (was `#ffeda0`) and `color_high` is `None` (was
   `#bd0026`).
