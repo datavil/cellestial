@@ -97,9 +97,9 @@ def heatmap(
     key_labels_width: float = 0.6,
     value_column: str = "value",
     variable_column: str = "variable",
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     axis: Literal[0, 1] | None = 0,
     observation_id_column: str = "Barcode",
@@ -192,11 +192,11 @@ def heatmap(
         Name for the value column after unpivoting.
     variable_column : str, default='variable'
         Name for the variable column after unpivoting.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
@@ -666,9 +666,9 @@ def matrixplot(
     key_labels_width: float = 0.6,
     value_column: str = "value",
     variable_column: str = "variable",
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     axis: Literal[0, 1] | None = 0,
     observation_id_column: str = "Barcode",
@@ -747,11 +747,11 @@ def matrixplot(
         Name for the value column after unpivoting.
     variable_column : str, default='variable'
         Name for the variable column after unpivoting.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.

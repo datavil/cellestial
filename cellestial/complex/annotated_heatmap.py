@@ -469,9 +469,9 @@ def annotated_heatmap(
     group_labels: Mapping[str, str] | None = None,
     group_labels_width: float = 0.25,
     group_labels_kwargs: dict | None = None,
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     max_rows: int | None = 1000,
     value_column: str = "value",
@@ -591,11 +591,11 @@ def annotated_heatmap(
         heatmap. Text longer than this runs past the plot's edge.
     group_labels_kwargs : dict | None, default=None
         Additional parameters for the `group_labels` text layer, such as `size`.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the heatmap gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the heatmap gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the heatmap gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the heatmap color gradient.
