@@ -273,8 +273,9 @@ def test_annotated_heatmap_transpose_moves_dendrogram_above_heatmap(adata, marke
     assert spec["layers"][0]["geom"] == "raster"
     (tree,) = [scale for scale in spec["scales"] if "dendrogram" in scale]
     assert tree["aesthetic"] == "x"
-    assert tree["position"] == "top"
-    assert tree["guide"] == {"name": "axis_dendro"}
+    # above the heatmap: across from its axis, which stays below
+    assert tree["position"] == "bottom"
+    assert tree["guide"] == {"name": "axis_dendro", "side": "opposite"}
     # every observation row is one level of the tree's leaves
     rows = [level for levels in tree["leaf_levels"].values() for level in levels]
     assert sorted(rows, key=int) == [str(index) for index in range(len(rows))]
@@ -607,3 +608,59 @@ def test_annotated_heatmap_track_tiles_keep_their_helper_columns_internal(adata,
     html = plot.to_html()
     assert '"label":"_extent"' in html
     assert "position_y_extent" not in html
+
+
+@pytest.mark.parametrize("column_track_titles", [False, True])
+def test_annotated_heatmap_transposed_tree_touches_the_tracks(
+    adata, markers, group_key, column_track_titles
+):
+    svg = cl.annotated_heatmap(
+        adata,
+        keys=markers[:2],
+        group_by=group_key,
+        row_annotations=[group_key],
+        column_annotations=["highly_variable"],
+        column_track_titles=column_track_titles,
+        dendrogram=True,
+        transpose=True,
+        max_rows=20,
+    ).to_svg()
+    tree = svg[svg.index("dendrogram-x") :]
+    path = re.search(r' d="([^"]+)"', tree)
+    assert path is not None
+    leaves = max(float(y) for _, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", path.group(1)))
+    track = re.search(r'<rect [^>]*\by="([\d.]+)"', svg[svg.index('class="side-x"') :])
+    assert track is not None
+    assert 0 <= float(track.group(1)) - leaves < 6
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_titled_tracks_have_room_for_their_names(
+    adata, markers, group_key, cluster_key, transpose
+):
+    def theme_of(**kwargs):
+        return cl.annotated_heatmap(
+            adata,
+            keys=markers[:2],
+            row_annotations=[group_key, cluster_key],
+            row_track_titles=True,
+            transpose=transpose,
+            max_rows=20,
+            **kwargs,
+        ).as_dict()["theme"]
+
+    panel = "ggside_panel_scale_x" if transpose else "ggside_panel_scale_y"
+    # names stacked beside an x band need a line of text per track
+    assert theme_of()[panel] == pytest.approx(0.12 if transpose else 0.05)
+    # a given width is kept
+    assert theme_of(row_annotation_width=0.01)[panel] == pytest.approx(0.02)
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_track_of_missing_text(adata, markers, group_key, transpose):
+    data = adata[:50].copy()
+    data.obs["empty"] = np.full(data.n_obs, None, dtype=object)
+    svg = cl.annotated_heatmap(
+        data, keys=markers[:2], row_annotations=["empty", group_key], transpose=transpose
+    ).to_svg()
+    assert svg.startswith("<svg")

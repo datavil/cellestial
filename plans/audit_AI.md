@@ -394,3 +394,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `annotated_heatmap` (`_TRACK_PALETTES`, groups first), `_annotation_scale`, `_categorical_scale` (`scale_kwargs`) | Claude Opus 5.5 |  |
 | `highlight` (highlighted groups keep their default color) | Claude Opus 5.5 |  |
 | `_track_layers` (`shared`, tiles reach under the next ones), `_appearance_order`, legend layout of `annotated_heatmap` | Claude Opus 5.5 |  |
+| `annotated_heatmap` default track thickness, track title size and transposed tree, `_annotation_scale` without categories | Claude Opus 5.5 |  |

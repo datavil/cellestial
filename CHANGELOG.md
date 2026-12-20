@@ -17,12 +17,22 @@ change. Versions absent from the list were never released.
 - Legend titles are plain in every plot. Those of `annotated_heatmap` and the
   distribution plots were bold. To get them back, add
   `theme(legend_title=element_text(face="bold"))`.
+- The track titles of `annotated_heatmap` are smaller, and titled tracks above or
+  below the heatmap are thicker by default (0.06 of the heatmap each instead of
+  0.025). `column_annotation_height` and `row_annotation_width` still set the
+  thickness; their default is now `None`.
 
 ### Fixed
 
 - The annotation tracks of `annotated_heatmap` have the colors of their legends.
   With many cells the background showed through between the thin tiles, so the
   tracks looked paler and striped.
+- The track titles of `annotated_heatmap` (`row_track_titles`,
+  `column_track_titles`) no longer run into each other.
+- `annotated_heatmap(transpose=True, dendrogram=True)` draws the tree right above
+  the tracks, without a gap.
+- An annotation track of text with only missing values is drawn in gray. It raised
+  an error that did not name the track.
 
 ## [1.1.0] - 2026-12-20
 

@@ -811,6 +811,12 @@ composite) layout notes:
   Paired, Pastel1/2, Set1/2/3) then diverging. Strip x-axis lines removed via
   `axis_line=element_blank()`.
 - **Legend titles are plain** since 2026-12-20, see [[feedback_plain_legend_titles]].
+- **Transposed tree on top** (2026-12-20): `guide_axis_dendro(side="opposite")` with the
+  x axis at the bottom and `axis_text_x` blank. ggrust keeps a line of text free for an
+  x axis with `breaks=[]`, and reads `position="bottom"` on `scale_ysidex_discrete` as
+  unset, so the names follow the main axis: a top axis would pull them under the tree.
+- **Track titles**: size 9; titled x-band tracks default to 0.06 of the heatmap. Many
+  titled tracks in a small plot still touch: use a larger `ggsize` or track width.
 - **`layers` param**: `annotated_heatmap(..., layers=...)` adds extra lets-plot
   layers to the heatmap; accepts a single `FeatureSpec` OR a sequence of them. A
   `scale_fill_*` like `scale_fill_viridis()` overrides the default value gradient

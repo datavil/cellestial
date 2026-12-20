@@ -100,6 +100,11 @@ _TRACK_PALETTES = (
 # A track tile reaches at least this share (one in so many) of its band under the next tiles.
 _TRACK_REACHES = 100
 
+# Default share of the heatmap one annotation track takes. Tracks above or below it
+# are thicker when titled: their names are stacked, one line of text per track.
+_TRACK_SHARE = 0.025
+_TITLED_TRACK_SHARE = 0.06
+
 # Legend sizing. Each title sits above its keys, left-aligned: beside them it touches
 # the color bar and takes the width the legends need to share a row.
 _LEGEND_THEME = theme(
@@ -273,6 +278,9 @@ def _annotation_scale(
     if colors is None:
         if numeric:
             return scale_fill_gradient(low="#f0f0f0", high="#1a1a1a", name=series.name, **guide)
+        if series.null_count() == len(series):
+            # no category to color, but a scale needs a color
+            return scale_fill_manual(values=["gray"], name=series.name, **guide)
         if palette is None:
             return _categorical_scale(series, "fill", name=series.name, **guide)
         return scale_fill_brewer(palette=palette, name=series.name, **guide)
@@ -501,8 +509,8 @@ def annotated_heatmap(
     dendrogram_color: str = "black",
     dendrogram_size: float = 0.5,
     dendrogram_key: str | None = None,
-    column_annotation_height: float = 0.025,
-    row_annotation_width: float = 0.025,
+    column_annotation_height: float | None = None,
+    row_annotation_width: float | None = None,
     column_annotation_position: Literal["top", "bottom"] = "top",
     row_annotation_position: Literal["left", "right"] = "left",
     row_track_titles: bool = False,
@@ -593,10 +601,13 @@ def annotated_heatmap(
         Size (thickness) of the dendrogram segments.
     dendrogram_key : str | None, default=None
         Specific key holding the precomputed dendrogram.
-    column_annotation_height : float, default=0.025
-        Height of each column annotation track, relative to the heatmap.
-    row_annotation_width : float, default=0.025
-        Width of each row annotation track, relative to the heatmap.
+    column_annotation_height : float | None, default=None
+        Height of each column annotation track, relative to the heatmap. `None`
+        is 0.025, or 0.06 when the tracks are titled and lie above or below the
+        heatmap, so that their names do not overlap.
+    row_annotation_width : float | None, default=None
+        Width of each row annotation track, relative to the heatmap. `None` is as
+        for `column_annotation_height`.
     column_annotation_position : {'top', 'bottom'}, default='top'
         Which side of the heatmap the column (variable) tracks sit on. Under
         `transpose` this reflects to the left/right side (top to left, bottom
@@ -966,6 +977,9 @@ def annotated_heatmap(
 
     # COLUMN annotation tracks (variable metadata), in the band along the variable axis.
     variable_band: Literal["x", "y"] = "x" if variable_side in ("top", "bottom") else "y"
+    if column_annotation_height is None:
+        titled = column_track_titles and variable_band == "x"
+        column_annotation_height = _TITLED_TRACK_SHARE if titled else _TRACK_SHARE
     variable_layers: list[FeatureSpec] = []
     if column_annotations:
         variables = build_frame(
@@ -986,12 +1000,18 @@ def annotated_heatmap(
             colors=annotation_colors,
             palette_of=palette_of,
             titles=column_track_titles,
-            titles_below=row_track_titles,
+            # a tree above or below the heatmap needs the names on the other side
+            titles_below=(
+                observation_side == "top" if dendrogram and transpose else row_track_titles
+            ),
             legend=annotation_legends,
         )
 
     # ROW annotation tracks (observation metadata), in the band along the observation axis.
     observation_band: Literal["x", "y"] = "y" if variable_band == "x" else "x"
+    if row_annotation_width is None:
+        titled = row_track_titles and observation_band == "x"
+        row_annotation_width = _TITLED_TRACK_SHARE if titled else _TRACK_SHARE
     observation_far = observation_side in ("right", "top")
     observation_layers = _track_layers(
         observations.select("position_y", *row_annotations),
@@ -1020,15 +1040,18 @@ def annotated_heatmap(
             for group in tree.ordered_labels
         }
         dendro_axis = scale_x_dendro if transpose else scale_y_dendro
+        # A tree on top leaves its axis below, where the names of a y band can go: ggrust
+        # draws those beside the main axis unless they are asked to be on top.
+        on_top = observation_side == "top"
         # Upright, the first group sits at the top: the tree runs top-down.
         observation_scale = dendro_axis(
             tree,
             breaks=[],
             expand=[0, 0],
             reverse=not transpose,
-            position=observation_side,
+            position="bottom" if on_top else observation_side,
             leaf_levels=runs,
-            guide=guide_axis_dendro(),
+            guide=guide_axis_dendro(side="opposite" if on_top else "axis"),
         )
         plot += _dendrogram_line_theme(
             color=dendrogram_color, size=dendrogram_size, axis="x" if transpose else "y"
@@ -1118,12 +1141,18 @@ def annotated_heatmap(
             ggside_panel_scale_y=thickness["y"] or None,
             # A panel border boxes the heatmap only, not the track bands.
             ggside_panel_border=element_blank(),
+            ggside_axis_text=element_text(size=9),
             legend_position="bottom" if legend else "none",
             legend_box="horizontal",
             legend_direction="horizontal",
         )
         + _LEGEND_THEME
     )
+    if dendrogram and transpose:
+        # An x axis without labels still keeps a line of text free, which would part
+        # the tree from the tracks. The track names have an element of their own.
+        names = element_text(size=9) if column_track_titles else element_blank()
+        plot += theme(axis_text_x=element_blank(), ggside_axis_text_x=names)
     if interactive:
         plot += ggtb(size_zoomin=-1)
     return plot
