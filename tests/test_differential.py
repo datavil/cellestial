@@ -1,7 +1,10 @@
+import warnings
+
 import numpy as np
 import pytest
 from anndata import AnnData
 from ggrust import aes, geom_point, layer_tooltips
+from ggrust._render import GgrustWarning
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
 from mudata import MuData
@@ -19,7 +22,9 @@ from cellestial.util.errors import KeyNotFoundError, UnsupportedDataTypeError
 @pytest.fixture
 def ranked_adata():
     """A two-group ranking with one shared gene and a non-finite fold change."""
-    data = AnnData(X=np.ones((4, 4)))
+    genes = ["gene_a", "shared", "gene_c", "gene_d", "gene_b", "gene_e", "gene_f"]
+    data = AnnData(X=np.ones((4, len(genes))))
+    data.var_names = genes
     data.obs["cluster"] = ["A", "A", "B", "B"]
     data.uns["rank_genes_groups"] = {
         "names": np.rec.fromarrays(
@@ -533,3 +538,11 @@ def test_volcano_failed_ranking_keeps_the_stored_one(ranked_adata):
     with pytest.raises(Exception, match="no_layer"):
         cl.volcano(ranked_adata, "A", group_by="cluster", rank_genes_kwargs={"layer": "no_layer"})
     assert (ranked_adata.uns["rank_genes_groups"]["names"] == names).all()
+
+
+def test_markers_plot_renders_without_font_warnings(ranked_adata, tmp_path):
+    """The title uses a font ggrust has, so drawing it does not warn."""
+    plot = cl.markers(ranked_adata, groups=["A"], n_genes=2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GgrustWarning)
+        plot.to_png(tmp_path / "plot.png")
