@@ -1,7 +1,11 @@
+import re
+
+import numpy as np
 import polars as pl
 import pytest
-from ggrust import geom_blank
+from ggrust import geom_blank, ggsave
 from ggrust.plot.core import PlotSpec
+from PIL import Image
 
 import cellestial as cl
 from cellestial.complex.annotated_heatmap import _bin_observations
@@ -549,3 +553,57 @@ def test_annotated_heatmap_legend_titles_sit_above_their_keys(adata, markers, gr
     # beside the keys, a title touches the color bar
     assert theme["legend_title_position"] == "top"
     assert theme["legend_title"]["hjust"] == 0
+
+
+@pytest.mark.parametrize("max_rows", [1000, None])
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_track_colors_match_their_legend(
+    adata, markers, group_key, tmp_path, transpose, max_rows
+):
+    # thin tiles that only touch let the white background through at their edges
+    groups = adata.obs[group_key].astype(str).unique()
+    plot = cl.annotated_heatmap(
+        adata,
+        keys=markers[:3],
+        group_by=group_key,
+        row_annotations=group_key,
+        annotation_colors={group_key: dict.fromkeys(groups, "#8e063b")},
+        row_annotation_width=0.2,
+        legend=False,
+        transpose=transpose,
+        max_rows=max_rows,
+    )
+    path = tmp_path / "tracks.png"
+    ggsave(plot, str(path))
+    pixels = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    if not transpose:
+        pixels = pixels.transpose(1, 0, 2)
+    distance = np.abs(pixels - [142, 6, 59]).max(axis=2)
+    # the line through the middle of the track band, without its two ends
+    band = distance[int(np.argmax((distance <= 2).sum(axis=1)))]
+    track = np.flatnonzero(band <= 2)
+    inside = band[track[0] + 2 : track[-1] - 1]
+    assert inside.size > 100
+    assert inside.max() <= 2
+
+
+def test_annotated_heatmap_text_tracks_keep_their_category_order(adata, markers):
+    # colors follow the order of appearance, top row first, however the tiles are sorted
+    adata = adata[:40].copy()
+    adata.obs["text"] = np.repeat(["second", "first"], 20).astype(object)
+    plot = cl.annotated_heatmap(adata, keys=markers[:2], row_annotations="text")
+    labels = re.findall(r">(second|first)<", plot.to_svg())
+    assert labels == ["second", "first"]
+
+
+def test_annotated_heatmap_track_tiles_keep_their_helper_columns_internal(adata, markers):
+    adata = adata[:40].copy()
+    adata.obs["_extent"] = np.repeat(["low", "high"], 20).astype(object)
+    plot = cl.annotated_heatmap(
+        adata, keys=markers[:2], row_annotations="_extent", interactive=True
+    )
+    # a track may carry any name, and its tooltip holds its value only
+    assert re.findall(r">(low|high)<", plot.to_svg()) == ["low", "high"]
+    html = plot.to_html()
+    assert '"label":"_extent"' in html
+    assert "position_y_extent" not in html

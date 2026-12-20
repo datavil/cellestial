@@ -798,6 +798,12 @@ composite) layout notes:
   row wrap into more rows by themselves, and `legend_title_position="top"` puts titles
   above the keys. `_LEGEND_THEME` uses it (2026-12-20), because titles beside the keys
   have no gap and touch the color bars.
+- **Pale tracks (fixed 2026-12-20)**: ggrust smooths tile edges, so tiles that only
+  touch blend with the white background; with ~1000 tiles the tracks turned paler than
+  their legend. `_track_layers` lets each tile reach under the next ones
+  (`width_unit="identity"`, rows sorted by position). Sorting changes the order in which
+  categories first appear, hence their colors: text columns become a `pl.Enum` first.
+  ggrust has no side-panel raster, which would be the cleaner fix.
 - Each annotation track gets a distinct ColorBrewer palette cycled from
   `_BREWER_PALETTES` via `scale_fill_brewer` (categorical tracks only; numeric keep
   the gray gradient). Palette order is qualitative-first (Spectral, Accent, Dark2,

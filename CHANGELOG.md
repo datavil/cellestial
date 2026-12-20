@@ -15,6 +15,12 @@ change. Versions absent from the list were never released.
   instead of beside them, where they touched the color bars. The legends and
   their keys are also spaced more evenly.
 
+### Fixed
+
+- The annotation tracks of `annotated_heatmap` have the colors of their legends.
+  With many cells the background showed through between the thin tiles, so the
+  tracks looked paler and striped.
+
 ## [1.1.0] - 2026-12-20
 
 Plots of cytoplex `Atlas` data, new default colors across the library, points

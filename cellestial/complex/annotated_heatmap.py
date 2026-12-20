@@ -97,6 +97,9 @@ _TRACK_PALETTES = (
     "RdYlGn",
 )
 
+# A track tile reaches at least this share (one in so many) of its band under the next tiles.
+_TRACK_REACHES = 100
+
 # Legend sizing. Each title sits above its keys, left-aligned: beside them it touches
 # the color bar and takes the width the legends need to share a row.
 # `title` carries the bold: a legend title's `face` comes from the parent `title` element,
@@ -294,10 +297,16 @@ def _annotation_scale(
     return scale_fill_manual(values=colors, name=series.name, **guide)
 
 
+def _appearance_order(series: pl.Series) -> list[str]:
+    """Return the distinct values of `series` as text, in order of appearance."""
+    return series.drop_nulls().unique(maintain_order=True).cast(pl.String).to_list()
+
+
 def _track_layers(
     frame: pl.DataFrame,
     annotations: Sequence[str],
     *,
+    shared: str,
     band: Literal["x", "y"],
     far: bool,
     colors: Mapping[str, AnnotationColors],
@@ -311,7 +320,7 @@ def _track_layers(
 
     Notes
     -----
-    `frame` holds the band's position column (shared with the heatmap axis) and
+    `frame` holds the band's position column `shared` (along the heatmap axis) and
     the annotation columns. Each track is a level of the band's discrete cross
     axis, named after its column. The first listed is the outermost, so on a
     `far` band (right or top, where the cross axis grows away from the heatmap)
@@ -319,13 +328,39 @@ def _track_layers(
     so the track names take no room. `titles_below` puts a y band's names
     below it instead of above (an x band's sit on its right either way).
     Without `legend` the tracks draw no
-    legends.
+    legends. Every tile but the last reaches under the next ones, which are drawn
+    over it: tiles that only touch blend with the background along their edges, and
+    tracks of many cells turn paler than their legend. The reach grows with the
+    number of tiles, so that it spans a few pixels when a tile is thinner than one.
     """
-    side_tile = geom_xsidetile if band == "x" else geom_ysidetile
+    side_tile, position, extent = (
+        (geom_xsidetile, "x", "width") if band == "x" else (geom_ysidetile, "y", "height")
+    )
+    following = pl.len().cast(pl.Float64) - 1 - pl.int_range(pl.len())
+    reach = pl.min_horizontal(following, pl.lit(max(1.0, frame.height / _TRACK_REACHES)))
+    # Sorting the tiles must not change the colors, given in order of appearance.
+    levels = [
+        pl.col(name).cast(pl.String).cast(pl.Enum(_appearance_order(frame[name])))
+        for name in annotations
+        if frame.schema[name] in (pl.String, pl.Boolean)
+    ]
+    tiles = (
+        frame.with_columns(levels)
+        .sort(shared)
+        .with_columns(
+            (pl.col(shared) + reach / 2).alias(f"{shared}_center"),
+            (1 + reach).alias(f"{shared}_extent"),
+        )
+    )
     layers: list[FeatureSpec] = []
     for annotation in annotations:
         layers.append(new_scale_fill())
-        layers.append(side_tile(aes(fill=annotation), data=frame))
+        tile_mapping = aes(
+            **{position: f"{shared}_center", extent: f"{shared}_extent", "fill": annotation}
+        )
+        # the tooltip names the track's value only, not the tile's extent
+        tile_options: dict[str, Any] = {f"{extent}_unit": "identity", "tooltips": [annotation]}
+        layers.append(side_tile(tile_mapping, data=tiles, **tile_options))
         layers.append(
             _annotation_scale(
                 frame[annotation],
@@ -949,6 +984,7 @@ def annotated_heatmap(
         variable_layers = _track_layers(
             variables,
             column_annotations,
+            shared="position_x",
             band=variable_band,
             far=variable_side in ("right", "top"),
             colors=annotation_colors,
@@ -964,6 +1000,7 @@ def annotated_heatmap(
     observation_layers = _track_layers(
         observations.select("position_y", *row_annotations),
         row_annotations,
+        shared="position_y",
         band=observation_band,
         far=observation_far,
         colors=annotation_colors,
