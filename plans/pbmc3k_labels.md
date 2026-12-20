@@ -2,7 +2,7 @@
 
 ## Status: resolved (2026-11-22)
 
-Cause: the dataset was built by `test/get_data.py`, which follows the scanpy
+Cause: the dataset was built by `scripts/build_datasets.py`, which follows the scanpy
 "Preprocessing and clustering" tutorial but mistyped its coarse annotation of
 `leiden_res_0.02` (clusters 2 and 3 swapped, cluster 4 missing). The user chose
 scanpy's exact mapping:
@@ -11,7 +11,7 @@ scanpy's exact mapping:
 - `scripts/fix_pbmc3k_labels.py` rebuilds the column from that mapping (same
   category order: B Cells, Erythroid, Lymphocytes, Monocytes), asserts no nulls and
   that nothing else in the file changed, checks markers, and writes
-  `pbmc3k_pped_v2.h5ad`. `test/get_data.py` now uses the same mapping.
+  `pbmc3k_pped_v2.h5ad`. `scripts/build_datasets.py` now uses the same mapping.
 - `datasets.pbmc3k()` downloads `pbmc3k_pped_v2.h5ad`, so old caches are not reused.
   The loader docstring notes the bone marrow origin. The name `pbmc3k` stays
   (separate decision, `plans/v1_api_review.md` F19 / E2).

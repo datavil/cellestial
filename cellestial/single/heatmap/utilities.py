@@ -32,6 +32,7 @@ from cellestial.util.errors import (
     _ranking_not_found_message,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _check_ranked_column
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -202,18 +203,19 @@ def _sort_integer_like_groups(frame: pl.DataFrame, *, group_by: str) -> pl.DataF
     -----
     Labels such as cluster ids ("0", "1", "10") otherwise keep their stored
     order. The sort is descending so the smallest label lands on top of the
-    y axis, and stable so row order within a group is kept.
+    y axis, and stable so row order within a group is kept. The categories keep
+    counting upward, so a group gets the same color as in the other plots.
     """
     numeric_group_by = "__cellestial_group_by_numeric"
     frame = frame.with_columns(
         pl.col(group_by).cast(pl.String).cast(pl.Int64, strict=False).alias(numeric_group_by)
     )
     if frame[numeric_group_by].null_count() == 0:
-        return (
-            frame.sort(numeric_group_by, descending=True, maintain_order=True)
-            .drop(numeric_group_by)
-            .with_columns(pl.col(group_by).cast(pl.String).cast(pl.Categorical))
-        )
+        frame = frame.sort(numeric_group_by, descending=True, maintain_order=True)
+        if not isinstance(frame[group_by].dtype, pl.Enum):
+            labels = frame[group_by].cast(pl.String)
+            levels = labels.unique(maintain_order=True).reverse()
+            frame = frame.with_columns(labels.cast(pl.Enum(levels)))
     return frame.drop(numeric_group_by)
 
 
@@ -751,13 +753,7 @@ def _resolve_rank_genes_groups_args(
         groups=groups,
     )
 
-    if group_by is not None and group_by != stored_group_by:
-        msg = (
-            f"`group_by={group_by!r}` does not match the value used when "
-            f"the ranking `{ranking_key}` was computed ({stored_group_by!r}). "
-            "Omit `group_by` to inherit it, or recompute the ranking for the desired column."
-        )
-        raise InvalidArgumentError(msg)
+    _check_ranked_column(group_by, stored_group_by, ranking_key=ranking_key)
 
     return resolved_keys, stored_group_by
 

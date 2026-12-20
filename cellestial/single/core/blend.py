@@ -31,6 +31,7 @@ from cellestial.layers.utilities import _reject_constant_color_fill
 from cellestial.single.core.subdimensional import expression
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
     _drop_nonfinite_rows,
     _reject_removed_variable_keys,
     _reject_renamed_embedding_kwargs,
@@ -45,10 +46,12 @@ from cellestial.util.errors import (
     VariableNotFoundError,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from ggrust.plot.subplots import SupPlotsSpec
 
@@ -59,18 +62,18 @@ _HEX_DIGITS = [f"{value:02x}" for value in range(256)]
 
 
 def blend(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: tuple[str, str] | Sequence[str],
     *,
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
     color_low: str = "#e6e6e6",
-    colors: tuple[str, str] | Sequence[str] = ("#ff0000", "#00ff00"),
+    colors: tuple[str, str] | Sequence[str] = ("#ee3a12", "#62c410"),
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
     arrow_size: float = 1,
@@ -84,7 +87,7 @@ def blend(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : tuple[str, str] | Sequence[str]
         The two variable (gene) names to blend, e.g. `("CD3E", "CD8A")`.
@@ -97,8 +100,9 @@ def blend(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     tooltips : {'none'} | Sequence[str] | FeatureSpec | None, default=None
         Tooltips to show when hovering over the points.
         Accepts Sequence[str] or result of `layer_tooltips()` for more complex tooltips.
@@ -109,7 +113,7 @@ def blend(
         The name to give to barcode (or index) column in the dataframe.
     color_low : str, default='#e6e6e6'
         Hex color of cells that express neither feature.
-    colors : tuple[str, str] | Sequence[str], default=('#ff0000', '#00ff00')
+    colors : tuple[str, str] | Sequence[str], default=('#ee3a12', '#62c410')
         Hex colors of the first and the second feature at their highest expression.
     axis_type : {'axis', 'arrow'} | None
         Whether to use regular axis or arrows as the axis.
@@ -179,8 +183,8 @@ def blend(
         cl.blend(data, keys=("CD3E", "MS4A1"), colors=("#ff0000", "#0000ff"))
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_constant_color_fill(
         geom_kwargs,
         function="blend",
@@ -245,6 +249,8 @@ def blend(
         metadata_columns=metadata_columns,
     )
     frame = _drop_nonfinite_rows(frame, [x, y, first_key, second_key])
+    if size is None:
+        size = _automatic_point_size(frame.height)
     frame = frame.with_columns(
         _blend_color(
             _scaled(pl.col(first_key)),
@@ -318,7 +324,7 @@ def blend(
     return grid
 
 
-def _require_variable(data: AnnData | MuData, key: str) -> None:
+def _require_variable(data: AnnData | MuData | Atlas, key: str) -> None:
     """Raise `VariableNotFoundError` with a close match when `key` is not a variable name."""
     container = _container(data)
     if container.owns_variable(key):

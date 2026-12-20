@@ -37,13 +37,15 @@ from cellestial.util import (
     _warn,
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 
 def _distribution(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | Sequence[str],
     *,
     frame: pl.DataFrame | None = None,
@@ -75,8 +77,8 @@ def _distribution(
     **geom_kwargs,
 ) -> PlotSpec:
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     # HANDLE: mapping
     value_axis = {"x": "the values of `key`"}

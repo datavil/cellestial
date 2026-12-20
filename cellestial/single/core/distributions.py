@@ -20,12 +20,13 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex import Atlas
     from ggrust.plot.subplots import SupPlotsSpec
     from mudata import MuData
 
 
 def violins(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     group_by: str | None = None,
@@ -75,7 +76,7 @@ def violins(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys to get the values (numerical).
@@ -330,7 +331,7 @@ def violins(
 
 
 def boxplots(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     group_by: str | None = None,
@@ -380,7 +381,7 @@ def boxplots(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys to get the values (numerical).
@@ -635,7 +636,7 @@ def boxplots(
 
 
 def histograms(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     *,
     group_by: str | None = None,
@@ -679,7 +680,7 @@ def histograms(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : list[str] | tuple[str] | Sequence[str]
         The keys to get the values (numerical).

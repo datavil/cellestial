@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__lazy_modules__ = ["anndata", "numpy"]
+__lazy_modules__ = ["anndata", "numpy", "scipy.spatial"]
 
 import warnings
 from difflib import get_close_matches
@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 from anndata import AnnData
+from scipy.spatial import KDTree
 
 from cellestial.util import _is_spatialdata, _warn
 from cellestial.util.errors import (
@@ -510,3 +511,23 @@ def _spatial_components(
         return image_array, spot_coordinates, None, data
 
     raise _unsupported_data_type(data, AnnData, "SpatialData")
+
+
+def _automatic_spot_size(coordinates: NDArray) -> float | None:
+    """
+    Return the width of spots that nearly touch, in the units of `coordinates`.
+
+    Notes
+    -----
+    The width is 0.9 times the median distance of a spot to its six nearest
+    neighbors, which is the grid spacing of Visium spots. Spots on the same
+    position, as in samples that share a slide layout, count once. `None` when
+    there are fewer than two positions.
+    """
+    plane = np.asarray(coordinates, dtype=float)[:, :2]
+    positions = np.unique(plane[np.isfinite(plane).all(axis=1)], axis=0)
+    neighbor_count = min(6, len(positions) - 1)
+    if neighbor_count < 1:
+        return None
+    distances, _ = KDTree(positions).query(positions, k=neighbor_count + 1)
+    return 0.9 * float(np.median(distances[:, 1:].mean(axis=1)))

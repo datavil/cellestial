@@ -56,11 +56,16 @@ from cellestial.util.errors import (
     _did_you_mean,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _modality_source
+from cellestial.util.utilities import (
+    _categorical_scale,
+    _dendrogram_source,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
     AnnotationColors = Mapping[str, str] | Sequence[str]
@@ -69,10 +74,11 @@ if TYPE_CHECKING:
 _BRACKET_WIDTH = 0.03
 
 
-# ColorBrewer palettes cycled across annotation tracks so each gets a distinct one.
-# Qualitative palettes come first (better for categorical tracks), then diverging.
-_BREWER_PALETTES = (
-    "Set1",
+# Palettes cycled across annotation tracks so each gets a distinct one: that of the
+# embedding plots (`None`), then ColorBrewer's. Qualitative palettes come first
+# (better for categorical tracks), then diverging.
+_TRACK_PALETTES = (
+    None,
     "Set2",
     "Set3",
     "Spectral",
@@ -244,7 +250,7 @@ def _run_boundaries(labels: Sequence) -> list[int]:
 
 
 def _annotation_scale(
-    series: pl.Series, colors: AnnotationColors | None, palette: str, *, legend: bool
+    series: pl.Series, colors: AnnotationColors | None, palette: str | None, *, legend: bool
 ) -> FeatureSpec:
     """
     Resolve the fill scale for one annotation track.
@@ -253,7 +259,8 @@ def _annotation_scale(
     -----
     `colors` may be a category -> color mapping, a list of colors, or `None`.
     Numeric tracks default to a gray gradient; categorical tracks default to the
-    track's assigned ColorBrewer `palette`. Without `legend` the scale draws no
+    track's assigned ColorBrewer `palette`, or to the colors of the embedding
+    plots when it is `None`. Without `legend` the scale draws no
     legend.
     """
     numeric = series.dtype.is_numeric()
@@ -261,6 +268,8 @@ def _annotation_scale(
     if colors is None:
         if numeric:
             return scale_fill_gradient(low="#f0f0f0", high="#1a1a1a", name=series.name, **guide)
+        if palette is None:
+            return _categorical_scale(series, "fill", name=series.name, **guide)
         return scale_fill_brewer(palette=palette, name=series.name, **guide)
     if isinstance(colors, Mapping):
         if numeric:
@@ -286,7 +295,7 @@ def _track_layers(
     band: Literal["x", "y"],
     far: bool,
     colors: Mapping[str, AnnotationColors],
-    palette_of: Mapping[str, str],
+    palette_of: Mapping[str, str | None],
     titles: bool,
     titles_below: bool,
     legend: bool,
@@ -432,7 +441,7 @@ def _reject_removed_annotated_heatmap_keywords(geom_kwargs: dict[str, object]) -
 
 
 def annotated_heatmap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str],
     group_by: str | None = None,
     *,
@@ -465,9 +474,9 @@ def annotated_heatmap(
     group_labels: Mapping[str, str] | None = None,
     group_labels_width: float = 0.25,
     group_labels_kwargs: dict | None = None,
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     max_rows: int | None = 1000,
     value_column: str = "value",
@@ -483,7 +492,7 @@ def annotated_heatmap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str]
         Variable keys to include, placed on the x-axis.
@@ -505,7 +514,9 @@ def annotated_heatmap(
     annotation_colors : Mapping[str, Mapping[str, str] | Sequence[str]] | None, default=None
         Per-track color overrides, keyed by annotation name. The value is either a
         category -> color mapping, or a list of colors (two colors define a
-        gradient for numeric tracks). Tracks without an entry use the defaults.
+        gradient for numeric tracks). Tracks without an entry use the defaults: the
+        track of `group_by`, or else the first one, has the colors of the embedding
+        plots, and every other track a palette of its own.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings for the heatmap, the result of `aes()`.
     geom : {'raster', 'tile'}, default='raster'
@@ -587,11 +598,11 @@ def annotated_heatmap(
         heatmap. Text longer than this runs past the plot's edge.
     group_labels_kwargs : dict | None, default=None
         Additional parameters for the `group_labels` text layer, such as `size`.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the heatmap gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the heatmap gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the heatmap gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the heatmap color gradient.
@@ -670,8 +681,8 @@ def annotated_heatmap(
             scale_axis=0,
         )
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _reject_removed_annotated_heatmap_keywords(geom_kwargs)
     keys, _ = _resolve_key_groups(list(keys))
@@ -700,7 +711,8 @@ def annotated_heatmap(
     if dendrogram:
         assert group_by is not None  # guaranteed by the guard above
         tree = _get_dendrogram_tree(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         dendrogram_order = list(tree.ordered_labels)
     else:
@@ -908,10 +920,11 @@ def annotated_heatmap(
         reflect[column_annotation_position] if transpose else column_annotation_position
     )
 
-    # Assign each annotation track a distinct ColorBrewer palette (cycled).
+    # Assign each annotation track a distinct palette (cycled). The groups come first,
+    # so they have the colors of the embedding plots.
+    tracks = sorted([*row_annotations, *column_annotations], key=lambda name: name != group_by)
     palette_of = {
-        name: _BREWER_PALETTES[index % len(_BREWER_PALETTES)]
-        for index, name in enumerate([*column_annotations, *row_annotations])
+        name: _TRACK_PALETTES[index % len(_TRACK_PALETTES)] for index, name in enumerate(tracks)
     }
 
     # COLUMN annotation tracks (variable metadata), in the band along the variable axis.

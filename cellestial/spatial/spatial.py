@@ -14,8 +14,6 @@ from ggrust import (
     geom_polygon,
     ggplot,
     ggtb,
-    scale_color_brewer,
-    scale_fill_brewer,
     scale_y_reverse,
 )
 from ggrust.plot.core import FeatureSpec, PlotSpec
@@ -27,9 +25,14 @@ from cellestial.layers.utilities import (
     _reject_constant_over_mapping,
 )
 from cellestial.single.core.dimensional import _KEY_COLOR_HINT
-from cellestial.spatial.utilities import _reject_renamed_greyscale, _spatial_components
+from cellestial.spatial.utilities import (
+    _automatic_spot_size,
+    _reject_renamed_greyscale,
+    _spatial_components,
+)
 from cellestial.themes import _THEME_SPATIAL
 from cellestial.util import (
+    _categorical_scale,
     _collect_aes_columns,
     _color_gradient,
     _drop_nonfinite_rows,
@@ -83,7 +86,7 @@ def spatial(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -96,7 +99,7 @@ def spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     **geom_kwargs,
 ) -> PlotSpec:
@@ -168,8 +171,10 @@ def spatial(
         Crop the plot to a region given as `(left, right, top, bottom)`.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    size : float | None, default=1.5
-        Spot size.
+    size : float | None, default=None
+        Spot size. `None` makes spots 0.9 times as wide as the typical distance
+        between neighbors, so they nearly touch and follow the size and `crop` of
+        the plot. For polygons it is the outline width, 1.5 with `None`.
     alpha : float, default=1.0
         Alpha (transparency) of the spots.
     groups : str | Sequence[str] | None, default=None
@@ -195,8 +200,9 @@ def spatial(
     color_mid : str | None, default=None
         Color for mid values in the continuous gradient. When None, the scale
         falls back to a 2-color gradient between color_low and color_high.
-    color_high : str, default='#377eb8'
-        Color for high values in the continuous gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the continuous color gradient.
     geom_color : str | None, default=None
@@ -369,7 +375,7 @@ def _spatial(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     groups: Sequence[str] | str | None = None,
     drop: Sequence[str] | str | None = None,
@@ -380,7 +386,7 @@ def _spatial(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -514,8 +520,12 @@ def _spatial(
             image_array = (image_array[..., :3] @ [0.2126, 0.7152, 0.0722]).astype(
                 image_array.dtype,
             )
+        height, width = image_array.shape[:2]
         sptl += geom_imshow(
             image_data=image_array,
+            # The first row sits at y = 0: the reversed y axis below would mirror
+            # the default extent, which puts the last row there.
+            extent=[-0.5, width - 0.5, height - 0.5, -0.5],
             cmap=cmap,
             norm=norm,
             alpha=image_alpha,
@@ -535,6 +545,13 @@ def _spatial(
 
     if "size" in mapping.as_dict():
         size = None
+    elif size is None:
+        if not is_polygon and spot_coordinates is not None:
+            size = _automatic_spot_size(spot_coordinates)
+        if size is None:
+            size = 1.5
+        else:
+            geom_kwargs.setdefault("size_unit", "x")
 
     if is_polygon:
         sptl += geom_polygon(
@@ -554,7 +571,7 @@ def _spatial(
         )
         if key is not None:
             if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-                sptl += scale_fill_brewer(palette="Set2")
+                sptl += _categorical_scale(frame[key], "fill")
             elif frame[key].dtype.is_numeric():
                 sptl += _fill_gradient(
                     frame[key],
@@ -580,7 +597,7 @@ def _spatial(
         )
         if key is not None:
             if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-                sptl += scale_color_brewer(palette="Set2")
+                sptl += _categorical_scale(frame[key], "color")
             elif frame[key].dtype.is_numeric():
                 sptl += _color_gradient(
                     frame[key],

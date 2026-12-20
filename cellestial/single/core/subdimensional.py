@@ -18,20 +18,21 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from mudata import MuData
     from polars import DataFrame
 
 
 def umap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -40,9 +41,9 @@ def umap(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -68,7 +69,7 @@ def umap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -84,8 +85,9 @@ def umap(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -103,12 +105,13 @@ def umap(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -154,7 +157,8 @@ def umap(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -262,14 +266,14 @@ def umap(
 
 
 def tsne(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -278,9 +282,9 @@ def tsne(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -306,7 +310,7 @@ def tsne(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -322,8 +326,9 @@ def tsne(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -341,12 +346,13 @@ def tsne(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -392,7 +398,8 @@ def tsne(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -500,14 +507,14 @@ def tsne(
 
 
 def pca(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
     mapping: FeatureSpec | None = None,
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -516,9 +523,9 @@ def pca(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -544,7 +551,7 @@ def pca(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -560,8 +567,9 @@ def pca(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -579,12 +587,13 @@ def pca(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -630,7 +639,8 @@ def pca(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -738,7 +748,7 @@ def pca(
 
 
 def expression(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str,
     *,
     frame: DataFrame | None = None,
@@ -746,16 +756,16 @@ def expression(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -781,7 +791,7 @@ def expression(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str
         The key (gene names) to color the points by.
@@ -799,8 +809,9 @@ def expression(
     xy : tuple[int, int] | Sequence[int], default=(1, 2)
         The x and y axes to use for the plot.
         e.g., (1, 2) for UMAP1 and UMAP2.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`.
@@ -812,12 +823,13 @@ def expression(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -863,7 +875,8 @@ def expression(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None

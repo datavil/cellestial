@@ -7,6 +7,96 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [1.1.0] - 2026-12-20
+
+Plots of cytoplex `Atlas` data, new default colors across the library, points
+that size themselves, and a fix for tissue images that were drawn upside down.
+
+### Breaking
+
+- The dots of `dotplot` are filled now, so a `scale_color_*` layer no longer
+  recolors them. Migration: `dotplot(...) + scale_color_viridis()` ->
+  `dotplot(...) + scale_fill_viridis()`, or keep the color scale by mapping it,
+  `mapping=aes(color="mean_expression")`.
+
+### Added
+
+- cytoplex `Atlas` support (cytoplex 0.2.1 or later). `build_frame` and the plots
+  accept an `Atlas` directly. Genes are named by ID, or by symbol when the symbol
+  belongs to one gene, and values come from the default layer. Each frame reads
+  only the requested columns, in a single run of the plan.
+- An `Atlas` stores no analysis results, so they are computed on each call:
+  `markers`, `volcano(s)`, `marker_genes`, `marker_genes_dict` and the `markers`
+  option rank the genes by `group_by`, the `dendrogram` option clusters the
+  groups by the embedding `X_pca`, and `highest_expressed_genes` reads only the
+  genes it draws. `elbow` reads the variances cytoplex keeps with a PCA.
+- `markers`, `marker_genes` and `marker_genes_dict` take `group_by`. It is
+  required for an `Atlas`. With a stored ranking it is optional, and raises when
+  it is not the column the ranking was computed for.
+
+### Changed: colors
+
+A group now has the same color in embedding, spatial, bar and scatter plots and in
+the group bars of heatmaps. The palette, bright dusk, has 30 vivid colors that start with orange and blue, followed by darker
+and lighter versions of them, 90 in all. A color depends only on the position of the
+group in the data: neither adding groups nor plotting a few with `groups` or
+`highlight` changes the others. Above 90 groups the colors start over, with a warning.
+Expression runs from grey through blues, light to dark. Layers such as
+`scale_color_brewer(palette="Set2")` replace any of these, and the former values below
+bring back the old look.
+
+| Plots | Now | Before |
+|---|---|---|
+| `umap`, `tsne`, `pca`, `expression`, `dimensional`, `spatial` and grids, categories | bright dusk | ColorBrewer `Set2` |
+| the same, numbers | `color_high=None`, grey through blues | `color_high="#377eb8"` |
+| `umap`, `tsne`, `pca`, `expression`, `dimensional` and grids, low values | `color_low="#ececec"` | `color_low="#e6e6e6"` |
+| `bar`, `scatter`, categories | bright dusk | ColorBrewer `Set1` |
+| `xyplot`, `xyplots`, categories | bright dusk | ColorBrewer `Set2` |
+| `heatmap`, `tracksplot`, group bars | bright dusk | ColorBrewer `Set1` |
+| `annotated_heatmap`, track of `group_by`, or else the first track | bright dusk | ColorBrewer `Set1` |
+| `dotplot` | `color_low="#ececec"`, `color_high=None`, grey through blues | `"#e6e6e6"`, `"#D2042D"` |
+| `stacked_violin` | `color_low="#ececec"`, `color_high=None`, grey through blues | `"#F5F5F5"`, `"#00008B"` |
+| `heatmap`, `matrixplot`, `annotated_heatmap` | `color_low="#2f6fe8"`, `color_high="#e23b3b"` | `"#0000ff"`, `"#ff0000"` |
+| `volcano`, `volcanos` | `color_up="#c61c71"`, `color_down="#2f86e8"` | `"#b22222"`, `"#6495ed"` |
+| `blend` | `colors=("#ee3a12", "#62c410")` | `("#ff0000", "#00ff00")` |
+| `embedding_density` | `color_low="#ffe9a8"`, `color_high=None`, yellow to plum | `"#ffeda0"`, `"#bd0026"` |
+
+- `dotplot` gives its dots a thin dark outline. `stroke=0` removes it; `color` and
+  `stroke` restyle it.
+- `annotated_heatmap` hands out the palettes of row tracks before those of column
+  tracks.
+
+### Changed: sizes
+
+- The points of embedding plots, `blend` and `embedding_density` fit the data:
+  `size` is now `None` (was `0.8`), which picks a size from 0.1 to 4 from the
+  number of cells, e.g. 4 for 300 cells, 1.3 for 17,000 and 0.1 for a million.
+  Pass `size=0.8` for the former look.
+- The spots of `spatial` and `spatials` fit the data: `size` is now `None` (was
+  `1.5`), which makes them 0.9 times as wide as the typical distance between
+  neighbors. They nearly touch at any figure size and `crop`. Polygon outlines
+  keep their width. Pass `size=1.5` for the former look.
+- `outline=True` keeps a crisp line around points smaller than 0.75: their outline
+  is as wide as that of 0.75 points.
+
+### Fixed
+
+- `spatial` and `spatials` drew the tissue image upside down behind the spots, in
+  every version since 0.61.0. The spots themselves were correct.
+- `heatmap` colored the group bars of numbered clusters from the last cluster to
+  the first. They now count upward, as in the other plots.
+- `xyplot` and `xyplots` colored numbers with a palette meant for categories. They
+  now get a gradient, as in `scatter`.
+- `volcano` and `volcanos` accept a prefixed MuData column
+  (`group_by="rna:leiden"`), which raised a `KeyError`.
+- A mistyped `group_by` or a failed ranking in `volcano` and `volcanos` no longer
+  erases the ranking stored on the object. A missing column raises
+  `KeyNotFoundError` with a close match.
+
+### Dependencies
+
+- ggrust 1.3 or later is required (`ggrust>=1.3.0,<2.0`).
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed

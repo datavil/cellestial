@@ -11,15 +11,17 @@ from mudata import MuData
 from cellestial.frames import build_frame
 from cellestial.util import _determine_axis
 from cellestial.util.errors import _unsupported_data_type
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 
 def plot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     mapping: FeatureSpec | None = None,
     *,
     axis: Literal[0, 1] | None = None,
@@ -33,7 +35,7 @@ def plot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     mapping : FeatureSpec | None, default=None
         Aesthetic mappings for the plot, the result of `aes()`.
@@ -95,8 +97,8 @@ def plot(
 
     """
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     # BUILD: the dataframe
     if mapping is not None:

@@ -41,11 +41,18 @@ from cellestial.util.errors import (
     InvalidArgumentError,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _categorical_scale,
+    _container_column,
+    _dendrogram_source,
+    _is_atlas,
+    _ranking_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, LayerSpec, PlotSpec
 
 # Track geometry in y data units: track `i` (top to bottom) spans
@@ -62,7 +69,7 @@ _DEFAULT_TRACK_FILL = "#3f3f3f"
 
 
 def tracksplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -102,7 +109,7 @@ def tracksplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to plot, one track each, top to bottom. A mapping assigns
@@ -240,15 +247,17 @@ def tracksplot(
         )
 
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     if geom not in ("bar", "area"):
         msg = f"`geom` must be 'bar' or 'area', got {geom!r}."
         raise InvalidArgumentError(msg)
 
     _check_markers_flag(markers)
     if markers:
-        results, local_group_by = _modality_source(data, modality, group_by)
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
         keys, group_by = _resolve_rank_genes_groups_args(
             results,
             ranking_key=ranking_key,
@@ -283,7 +292,8 @@ def tracksplot(
     # ORDER: groups left to right
     if dendrogram:
         group_order, paths = _get_dendrogram(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         _check_dendrogram_groups(
             group_order,
@@ -422,6 +432,7 @@ def tracksplot(
             mapping=aes(x="x", xend="xend", y="y", yend="y", color=group_by),
             size=group_bars_size,
         )
+        plot += _categorical_scale(group_bar_frame[group_by], "color")
 
     # DENDROGRAM above the tracks
     if dendrogram:

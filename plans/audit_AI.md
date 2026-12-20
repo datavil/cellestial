@@ -374,3 +374,22 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `pbmc3k` (new: real 10x PBMC 3k, `scripts/build_pbmc3k.py`) | Claude Opus 5.5 |  |
 | `_compute_violin_polygons` (one `partition_by` into (variable, group) cells instead of a filter per cell; output identical) | Claude Opus 5.5 |  |
 | `heatmap` (x axis padded on the left only, so the dendrogram meets the last column; fixed-cell `x_span` follows) | Claude Opus 5.5 |  |
+| `_AtlasContainer` (cytoplex Atlas view: names and widths from the schema, `read_observations` in one plan run), `_is_atlas` | Claude Opus 5.5 |  |
+| `_atlas_observations_frame`, `_atlas_variables_frame`, `build_frame` (Atlas branch) | Claude Opus 5.5 |  |
+| `_select_metadata_columns`, `_dimension_count` (extracted from the two frame builders, behavior unchanged) | Claude Opus 5.5 |  |
+| `_Container.observation_embedding_widths`, `_resolve_dimension_prefix` and `_observation_embeddings_cover` (read widths without loading embeddings) | Claude Opus 5.5 |  |
+| `embedding_density`, `_category_levels` (category order from the frame, no second read) | Claude Opus 5.5 |  |
+| `_AtlasContainer.ranking`, `_detection_rates`, `_display_names` (cytoplex ranking returned in the stored layout) | Claude Opus 5.5 |  |
+| `_AtlasContainer.dendrogram`, `highest_expressed`, `reject_modality` | Claude Opus 5.5 |  |
+| `_ranking_source`, `_dendrogram_source`, `_check_ranked_column` (extracted from `_resolve_rank_genes_groups_args`) | Claude Opus 5.5 |  |
+| `markers`, `marker_genes`, `marker_genes_dict` (`group_by`), `volcano`, `volcanos` (Atlas branch) | Claude Opus 5.5 |  |
+| `volcano`, `_build_volcano_frame` (prefixed MuData columns, stored ranking kept when a recompute fails) | Claude Opus 5.5 |  |
+| `_AtlasContainer.pca_variance_ratio`, `_pca_variance_frame` (Atlas branch) | Claude Opus 5.5 |  |
+| `_categorical_scale` (`_CATEGORY_COLORS`, colors by position in the category list, warning when two share one), `_blend_colors`, used by `dimensional`, `spatial` | Claude Opus 5.5 |  |
+| `_automatic_point_size` (equal total volume up to 17,000 cells, then down to 0.1 at a million), minimum width in `_outline_layers`, used by `dimensional`, `blend`, `embedding_density` | Claude Opus 5.5 |  |
+| `_automatic_spot_size` (0.9 of the median distance to six neighbors, in axis units), upright image extent, used by `spatial`, `spatials` | Claude Opus 5.5 |  |
+| `dotplot` (filled dots with an outline, grey to blue, no dot for empty groups) | Claude Opus 5.5 |  |
+| `_mapped_categorical_scales`, used by `bar`, `scatter`, `xyplot` | Claude Opus 5.5 |  |
+| `_sort_integer_like_groups` (keeps categories counting upward), group bars of `heatmap` and `tracksplot` use `_categorical_scale` | Claude Opus 5.5 |  |
+| `annotated_heatmap` (`_TRACK_PALETTES`, groups first), `_annotation_scale`, `_categorical_scale` (`scale_kwargs`) | Claude Opus 5.5 |  |
+| `highlight` (highlighted groups keep their default color) | Claude Opus 5.5 |  |

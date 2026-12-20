@@ -4,12 +4,13 @@ from anndata import AnnData
 from ggrust import aes, geom_point, layer_tooltips
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
+from mudata import MuData
 
 import cellestial as cl
 from cellestial.single.differential.utilities import _build_markers_frame, _build_volcano_frame
 from cellestial.single.heatmap.utilities import (
-    _extract_rank_genes_groups,
     _check_markers_flag,
+    _extract_rank_genes_groups,
     _resolve_rank_genes_groups_args,
 )
 from cellestial.util.errors import KeyNotFoundError, UnsupportedDataTypeError
@@ -506,3 +507,29 @@ def test_ranking_key_is_ignored_without_markers(adata):
     """`ranking_key` is not read when `markers` is False."""
     plot = cl.dotplot(adata, ["CD3D", "LYZ"], "leiden_res_0.02", ranking_key="missing")
     assert isinstance(plot, PlotSpec)
+
+
+@pytest.mark.parametrize("plot", ["volcano", "volcanos"])
+def test_volcano_translates_a_modality_column(ranked_adata, plot):
+    """A prefixed container column ranks by the modality's own column."""
+    del ranked_adata.uns["rank_genes_groups"]
+    container = MuData({"rna": ranked_adata})
+    group = "A" if plot == "volcano" else ["A"]
+    getattr(cl, plot)(container, group, group_by="rna:cluster", modality="rna")
+    assert container["rna"].uns["rank_genes_groups"]["params"]["groupby"] == "cluster"
+
+
+def test_volcano_unknown_group_by_keeps_the_ranking(ranked_adata):
+    """A mistyped column names the close match and leaves the stored ranking alone."""
+    stored = ranked_adata.uns["rank_genes_groups"]
+    with pytest.raises(KeyNotFoundError, match="did you mean 'cluster'"):
+        cl.volcano(ranked_adata, "A", group_by="clusterr")
+    assert ranked_adata.uns["rank_genes_groups"] is stored
+
+
+def test_volcano_failed_ranking_keeps_the_stored_one(ranked_adata):
+    """A ranking that fails midway does not replace the stored one."""
+    names = ranked_adata.uns["rank_genes_groups"]["names"]
+    with pytest.raises(Exception, match="no_layer"):
+        cl.volcano(ranked_adata, "A", group_by="cluster", rank_genes_kwargs={"layer": "no_layer"})
+    assert (ranked_adata.uns["rank_genes_groups"]["names"] == names).all()

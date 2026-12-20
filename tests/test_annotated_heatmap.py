@@ -508,3 +508,34 @@ def test_annotated_heatmap_group_labels_hint_lists_each_block_once(adata):
             group_labels={"Fals": "x"},
         )
     assert str(error.value).count("'false'") <= 1
+
+
+@pytest.mark.parametrize("group_first", [True, False])
+def test_annotated_heatmap_group_track_shares_the_colors_of_the_embedding(
+    adata, markers, group_key, cluster_key, group_first
+):
+    """The track of `group_by` matches `umap`; the others keep ColorBrewer palettes."""
+    tracks = [group_key, cluster_key] if group_first else [cluster_key, group_key]
+    spec = cl.annotated_heatmap(
+        adata,
+        keys=markers,
+        group_by=group_key,
+        row_annotations=tracks,
+        column_annotations="highly_variable",
+    ).as_dict()
+    scales = {scale.get("name"): scale for scale in spec["scales"]}
+    (umap_scale,) = cl.umap(adata, group_key).as_dict()["scales"]
+    assert scales[group_key]["values"] == umap_scale["values"]
+    assert scales[cluster_key]["palette"] == "Set2"
+    assert scales["highly_variable"]["palette"] == "Set3"
+
+
+def test_annotated_heatmap_first_track_without_groups(adata, markers, cluster_key):
+    """Without the groups among the tracks, the first one gets the embedding colors."""
+    spec = cl.annotated_heatmap(adata, keys=markers, row_annotations=cluster_key).as_dict()
+    (scale,) = (scale for scale in spec["scales"] if scale.get("name") == cluster_key)
+    (umap_scale,) = cl.umap(adata, cluster_key).as_dict()["scales"]
+    # clusters too small for a row of their own drop out, the others keep their color
+    remaining = iter(umap_scale["values"])
+    assert len(scale["values"]) > 10
+    assert all(color in remaining for color in scale["values"])

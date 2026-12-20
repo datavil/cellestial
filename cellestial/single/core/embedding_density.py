@@ -14,7 +14,7 @@ from ggrust import (
     geom_pointdensity,
     ggplot,
     labs,
-    scale_color_gradient,
+    scale_color_gradientn,
 )
 from mudata import MuData
 from pandas import CategoricalDtype
@@ -24,6 +24,7 @@ from cellestial.layers import _modify_axis
 from cellestial.layers.utilities import _reject_constant_color_fill
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
     _drop_nonfinite_rows,
     _filter_groups,
     _reject_renamed_embedding_kwargs,
@@ -36,16 +37,23 @@ from cellestial.util.errors import (
     NonCategoricalColumnError,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
+
+# Between the lowest density and the highest: orange, cherry and plum, light to dark.
+_DENSITY_COLORS = ["#ffb56b", "#f5703f", "#dd4a70", "#a81c71", "#5a0f55"]
 
 
 def embedding_density(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     group_by: str | None = None,
     *,
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
@@ -55,10 +63,10 @@ def embedding_density(
     drop: Sequence[str] | str | None = None,
     method: Literal["auto", "neighbors", "kde2d"] = "auto",
     adjust: float = 1,
-    size: float = 0.8,
+    size: float | None = None,
     background_color: str | None = "#e6e6e6",
-    color_low: str = "#ffeda0",
-    color_high: str = "#bd0026",
+    color_low: str = "#ffe9a8",
+    color_high: str | None = None,
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
     arrow_size: float = 1,
@@ -71,7 +79,7 @@ def embedding_density(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     group_by : str | None, default=None
         Categorical cell metadata to split the cells by, one panel per group.
@@ -98,15 +106,17 @@ def embedding_density(
     adjust : float, default=1
         Multiplies the neighbor radius or the kernel bandwidth.
         Larger values give smoother densities.
-    size : float, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     background_color : str | None, default='#e6e6e6'
         Color of every cell drawn behind each group's panel, so the shape of the
         whole embedding stays visible. Only used with `group_by`; None hides it.
-    color_low : str, default='#ffeda0'
+    color_low : str, default='#ffe9a8'
         The color of the lowest density.
-    color_high : str, default='#bd0026'
-        The color of the highest density.
+    color_high : str | None, default=None
+        The color of the highest density. `None` continues from `color_low` through
+        orange and cherry to plum.
     axis_type : {'axis', 'arrow'} | None, default=None
         Whether to use regular axis or arrows as the axis.
     arrow_length : float, default=0.25
@@ -169,8 +179,8 @@ def embedding_density(
         cl.embedding_density(data, group_by="cell_type_lvl1", dimensions="tsne")
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_constant_color_fill(
         geom_kwargs,
         function="embedding_density",
@@ -203,8 +213,11 @@ def embedding_density(
         include_dimensions=max(xy),
         metadata_columns=[group_by] if group_by is not None else [],
     )
+    levels = None if group_by is None else _category_levels(data, frame, group_by)
     frame = _drop_nonfinite_rows(frame, [x, y])
     background = frame.select(x, y)
+    if size is None:
+        size = _automatic_point_size(background.height)
 
     if group_by is not None:
         if frame[group_by].dtype.is_numeric():
@@ -221,7 +234,6 @@ def embedding_density(
                 "Keep at least one group, e.g. drop fewer groups."
             )
             raise EmptySelectionError(msg)
-        levels = _category_levels(data, group_by)
         if levels is not None:
             # Panels follow the data's category order (e.g. 2 before 10), not text order.
             present = set(frame[group_by].cast(pl.String).unique().to_list())
@@ -248,7 +260,8 @@ def embedding_density(
         size=size,
         **geom_kwargs,
     )
-    plot += scale_color_gradient(low=color_low, high=color_high, name="density")
+    higher_colors = _DENSITY_COLORS if color_high is None else [color_high]
+    plot += scale_color_gradientn(colors=[color_low, *higher_colors], name="density")
     plot += _THEME_DIMENSION
     if group_by is not None:
         plot += facet_wrap(facets=group_by, order=0 if frame[group_by].dtype == pl.Enum else 1)
@@ -270,7 +283,7 @@ def embedding_density(
     return plot
 
 
-def _require_observation_column(data: AnnData | MuData, column: str) -> None:
+def _require_observation_column(data: AnnData | MuData | Atlas, column: str) -> None:
     """Raise `KeyNotFoundError` if `column` is not a cell metadata column, naming close matches."""
     available = list(_container(data).observation_columns())
     if column in available:
@@ -282,8 +295,23 @@ def _require_observation_column(data: AnnData | MuData, column: str) -> None:
     raise KeyNotFoundError(msg)
 
 
-def _category_levels(data: AnnData | MuData, column: str) -> list[str] | None:
-    """Return the category order of a categorical cell metadata `column`, or None if it has none."""
+def _category_levels(
+    data: AnnData | MuData | Atlas, frame: pl.DataFrame, column: str
+) -> list[str] | None:
+    """
+    Return the category order of a categorical cell metadata `column`, or None if it has none.
+
+    Notes
+    -----
+    `frame` carries the order of most categoricals as a `pl.Enum`. The source is
+    read only for the ones polars holds as another type (e.g. booleans), which an
+    Atlas does not have.
+    """
+    dtype = frame.schema[column]
+    if isinstance(dtype, pl.Enum):
+        return dtype.categories.to_list()
+    if _is_atlas(data):
+        return None
     values = _container(data).observation_metadata()[column]
     if isinstance(values.dtype, CategoricalDtype):
         return [str(level) for level in values.cat.categories]

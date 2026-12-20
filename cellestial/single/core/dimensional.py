@@ -16,7 +16,6 @@ from ggrust import (
     ggplot,
     ggtb,
     labs,
-    scale_color_brewer,
 )
 from ggrust.plot.core import FeatureSpec, LayerSpec, PlotSpec
 from mudata import MuData
@@ -30,6 +29,8 @@ from cellestial.layers.utilities import (
 )
 from cellestial.themes import _THEME_DIMENSION
 from cellestial.util import (
+    _automatic_point_size,
+    _categorical_scale,
     _collect_aes_columns,
     _color_gradient,
     _drop_nonfinite_rows,
@@ -45,8 +46,10 @@ from cellestial.util import (
     _warn,
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 
@@ -75,8 +78,8 @@ def _outline_layers(
     """
     if size is None:
         msg = (
-            "`outline=True` needs a constant `size`, but `size` is None or mapped by "
-            "`mapping`.\nPass a number, e.g. `size=0.8`, and drop `size` from `mapping`."
+            "`outline=True` needs a constant `size`, but `size` is mapped by `mapping`.\n"
+            "Drop `size` from `mapping`; pass a number such as `size=0.8` to set it."
         )
         raise InvalidArgumentError(msg)
     if size <= 0:
@@ -123,8 +126,10 @@ def _outline_layers(
         raise InvalidArgumentError(msg)
     outline_color_value, gap_color_value = outline_color
 
-    gap_size = size + 2 * size * gap_fraction
-    outline_size = gap_size + 2 * size * outline_fraction
+    # Below 0.75 the rim is thinner than a pixel and shows between the points.
+    reference_size = max(size, 0.75)
+    gap_size = reference_size * (1 + 2 * gap_fraction)
+    outline_size = gap_size + 2 * reference_size * outline_fraction
     # Match the point shape so the rim follows the points' silhouette.
     shared = {k: v for k, v in geom_kwargs.items() if k in ("shape", "stroke")}
     return [
@@ -147,7 +152,7 @@ def _outline_layers(
 
 
 def dimensional(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     key: str | None = None,
     *,
     frame: DataFrame | None = None,
@@ -155,7 +160,7 @@ def dimensional(
     dimensions: Literal["umap", "pca", "tsne"] | str = "umap",
     embedding_key: str | None = None,
     xy: tuple[int, int] | Sequence[int] = (1, 2),
-    size: float | None = 0.8,
+    size: float | None = None,
     geom_color: str | None = None,
     geom_fill: str | None = None,
     add_keys: Sequence[str] | str | None = None,
@@ -164,9 +169,9 @@ def dimensional(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None = None,
     interactive: bool = False,
     observation_id_column: str = "Barcode",
-    color_low: str = "#e6e6e6",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "median",
     axis_type: Literal["axis", "arrow"] | None = None,
     arrow_length: float = 0.25,
@@ -192,7 +197,7 @@ def dimensional(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     key : str, default=None
         The key (cell feature) to color the points by.
@@ -211,8 +216,9 @@ def dimensional(
     embedding_key : str | None, default=None
         Name of the stored embedding to plot, e.g. `X_umap_harmony`.
         If None, the embedding matching the plot type is used.
-    size : float | None, default=0.8
-        The size of the points.
+    size : float | None, default=None
+        The size of the points. `None` fits it to the number of cells, from 4 for
+        a few hundred down to 0.1 for a million.
     add_keys : str | Sequence[str] | None, default=None
         Extra metadata columns or variable names to materialise into the frame,
         on top of those inferred from `key`, `mapping`, and `tooltips`. Useful
@@ -231,12 +237,13 @@ def dimensional(
         Whether to make the plot interactive.
     observation_id_column : str, default='Barcode'
         The name to give to barcode (or index) column in the dataframe.
-    color_low : str, default='#e6e6e6'
+    color_low : str, default='#ececec'
         The color to use for the low end of the color gradient.
     color_mid : str, default=None
         The color to use for the middle part of the color gradient.
-    color_high : str, default='#377EB8'
-        The color to use for the high end of the color gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -282,7 +289,8 @@ def dimensional(
         Outlined points get `alpha=0.7` unless `alpha` is passed.
     outline_width : tuple[float, float], default=(0.3, 0.05)
         Widths of the outline and of the gap between outline and points, as
-        fractions of the point size.
+        fractions of the point size. Points smaller than 0.75 count as 0.75, so the
+        outline stays visible on large data.
     outline_color : tuple[str, str], default=('black', 'white')
         Colors of the outline and of the gap.
     geom_color : str | None, default=None
@@ -357,8 +365,8 @@ def dimensional(
 
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     # HANDLE: key
     _reject_sequence_key(key, singular="dimensional", plural="dimensionals")
@@ -410,20 +418,6 @@ def dimensional(
     point_mapping = aes(
         x=x, y=y, **({"color": key} if key is not None else {}), **mapping.as_dict()
     )
-
-    # HANDLE: outline (fail early, before building the frame)
-    outline_layers: list[LayerSpec] = []
-    if outline:
-        outline_layers = _outline_layers(
-            layer_mapping=point_mapping,
-            size=None if "size" in mapping.as_dict() else size,
-            outline_width=outline_width,
-            outline_color=outline_color,
-            geom_kwargs=geom_kwargs,
-        )
-        # Like scanpy, outlined points are slightly transparent unless set.
-        if "alpha" not in mapping.as_dict():
-            geom_kwargs.setdefault("alpha", 0.7)
 
     variable_keys: list[str] = []
 
@@ -490,9 +484,27 @@ def dimensional(
     frame = _drop_nonfinite_rows(frame, [x, y])
     _validate_tooltips(tooltips, frame)
 
-    # BUILD: scatter plot
+    # HANDLE: point size, a mapped one wins
     if "size" in mapping.as_dict():
         size = None
+    elif size is None:
+        size = _automatic_point_size(frame.height)
+
+    # HANDLE: outline
+    outline_layers: list[LayerSpec] = []
+    if outline:
+        outline_layers = _outline_layers(
+            layer_mapping=point_mapping,
+            size=size,
+            outline_width=outline_width,
+            outline_color=outline_color,
+            geom_kwargs=geom_kwargs,
+        )
+        # Like scanpy, outlined points are slightly transparent unless set.
+        if "alpha" not in mapping.as_dict():
+            geom_kwargs.setdefault("alpha", 0.7)
+
+    # BUILD: scatter plot
     scttr = ggplot(data=frame)
     for layer in outline_layers:
         scttr += layer
@@ -512,7 +524,7 @@ def dimensional(
     if key is not None:
         # CASE1 ---------------------- CATEGORICAL DATA ----------------------
         if isinstance(frame[key].dtype, (pl.Categorical, pl.Enum)):
-            scttr += scale_color_brewer(palette="Set2")
+            scttr += _categorical_scale(frame[key], "color")
 
         # CASE2 ---------------------- CONTINUOUS DATA ----------------------
         elif frame[key].dtype.is_numeric():

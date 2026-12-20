@@ -94,9 +94,17 @@ def test_outline_rejects_mapped_size(adata, group_key):
         cl.umap(adata, group_key, outline=True, mapping=aes(size="n_genes"))
 
 
-def test_outline_rejects_size_none(adata, group_key):
-    with pytest.raises(InvalidArgumentError, match="constant `size`"):
-        cl.umap(adata, group_key, outline=True, size=None)
+def test_outline_of_tiny_points_stays_visible(adata, group_key):
+    """Points below 0.75 get the rim of a 0.75 point, and the gap layer hides its inside."""
+    outline_layer, gap_layer, points = _layers(cl.umap(adata, group_key, outline=True, size=0.1))
+    assert points["size"] == 0.1
+    assert gap_layer["size"] == pytest.approx(0.825)
+    assert outline_layer["size"] == pytest.approx(1.275)
+
+
+def test_outline_follows_the_automatic_size(adata, group_key):
+    outline_layer, gap_layer, points = _layers(cl.umap(adata, group_key, outline=True, size=None))
+    assert outline_layer["size"] > gap_layer["size"] > points["size"] > 0
 
 
 @pytest.mark.parametrize("width", [(0.3,), (0.3, 0.05, 0.1), (-0.1, 0.05), ("a", 0.05), (True, 0)])

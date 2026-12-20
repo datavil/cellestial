@@ -17,14 +17,18 @@ from cellestial.frames import _highest_expressed_genes_frame
 from cellestial.themes import _THEME_HIGHEST
 from cellestial.util import _drop_nonfinite_rows
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _container,
+    _is_atlas,
+)
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 
 def highest_expressed_genes(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     n: int = 20,
     *,
     modality: str | None = None,
@@ -44,7 +48,7 @@ def highest_expressed_genes(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     n : int, default=20
         Number of top expressed genes to display, ranked by mean percentage across all cells.
@@ -124,8 +128,8 @@ def highest_expressed_genes(
 
     """
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     # Stored analysis results live inside a single modality.
     data = _container(data).select_modality(modality)
     if "color" in geom_kwargs:

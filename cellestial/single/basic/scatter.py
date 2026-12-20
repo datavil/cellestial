@@ -17,17 +17,19 @@ from cellestial.layers.utilities import (
 )
 from cellestial.single.base import plot as baseplot
 from cellestial.util import _determine_axis, _select_variable_keys
+from cellestial.util.utilities import _mapped_categorical_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from anndata import AnnData
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
     from mudata import MuData
 
 
 def scatter(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     mapping: FeatureSpec,
     *,
     axis: Literal[0, 1] | None = None,
@@ -45,7 +47,7 @@ def scatter(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     mapping : FeatureSpec | None, default=None
         Aesthetic mappings for the plot, the result of `aes()`.
@@ -161,6 +163,10 @@ def scatter(
         variable_id_column=variable_id_column,
         include_dimensions=include_dimensions,
     ) + geom_point(mapping=mapping, color=geom_color, fill=geom_fill, **geom_kwargs)
+
+    # HANDLE: categories share the colors of the embedding plots
+    for scale in _mapped_categorical_scales(scttr.data, mapping):
+        scttr += scale
 
     if interactive:
         scttr += ggtb(size_zoomin=-1)

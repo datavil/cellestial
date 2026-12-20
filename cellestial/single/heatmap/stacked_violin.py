@@ -47,11 +47,17 @@ from cellestial.util import (
 )
 from cellestial.util.dendrogram import _GEOM_LINE_UNIT
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _container_column,
+    _dendrogram_source,
+    _is_atlas,
+    _ranking_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
 
 _CELL_HEIGHT_RATIO = 1.5  # violins get taller-than-wide cells
@@ -59,7 +65,7 @@ _COLOR_BAR_LEGEND_SIZE = (70, 250)  # pixels (width, height)
 
 
 def stacked_violin(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -77,9 +83,9 @@ def stacked_violin(
     kde_max_samples: int | None = 1200,
     fill_statistic: Literal["median", "mean", "group", "variable"] | None = "median",
     size: float = 0.2,
-    color_low: str = "#F5F5F5",
+    color_low: str = "#ececec",
     color_mid: str | None = None,
-    color_high: str = "#00008B",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     geom_fill: str | None = None,
     geom_color: str | None = "#1f1f1f",
@@ -109,7 +115,7 @@ def stacked_violin(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys laid out along the x-axis, one column of violins per
@@ -162,12 +168,13 @@ def stacked_violin(
         `None` disables fill mapping (use `geom_fill` for a static fill).
     size : float, default=0.2
         Stroke size (edge width) of the violins.
-    color_low : str, default='#F5F5F5'
+    color_low : str, default='#ececec'
         Color for low values in the gradient (used when `fill_statistic='mean'`).
     color_mid : str | None, default=None
         Color for mid values in the gradient.
-    color_high : str, default='#00008B'
-        Color for high values in the gradient.
+    color_high : str | None, default=None
+        Color for high values in the gradient. `None` continues from `color_low`
+        through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
     geom_fill : str | None, default=None
@@ -258,6 +265,10 @@ def stacked_violin(
     result in `data.uns`. This mutates the input `AnnData`. Precompute the
     dendrogram under `dendrogram_key` to avoid mutation during plotting.
 
+    An Atlas stores neither, so both are computed on each call: `markers` ranks
+    the genes by `group_by`, which it then requires, and `dendrogram` clusters
+    the groups by their mean position in the embedding `X_pca`.
+
     Examples
     --------
     A simple stacked violin plot of marker genes across cell types.
@@ -311,8 +322,8 @@ def stacked_violin(
         cl.stacked_violin(data, markers=True, n_genes=5)
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     # CHECK: options, before any data is read
     fill_statistics = ["median", "mean", "group", "variable", None]
     if fill_statistic not in fill_statistics:
@@ -325,7 +336,9 @@ def stacked_violin(
 
     _check_markers_flag(markers)
     if markers:
-        results, local_group_by = _modality_source(data, modality, group_by)
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
         keys, group_by = _resolve_rank_genes_groups_args(
             results,
             ranking_key=ranking_key,
@@ -382,7 +395,8 @@ def stacked_violin(
     # DETERMINE: y order of groups (dendrogram or first-seen order)
     if dendrogram:
         tree = _get_dendrogram_tree(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         y_order_groups = list(tree.ordered_labels)
         _check_dendrogram_groups(

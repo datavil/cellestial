@@ -5,8 +5,10 @@ import warnings
 import numpy as np
 import polars as pl
 import pytest
+from ggrust import scale_color_manual
 from ggrust.plot.core import FeatureSpec
 
+import cellestial as cl
 from cellestial.util.errors import (
     CellestialWarning,
     KeyNotFoundError,
@@ -14,11 +16,15 @@ from cellestial.util.errors import (
 )
 from cellestial.util.operations import retrieve
 from cellestial.util.utilities import (
+    _BRIGHT_DUSK,
+    _CATEGORY_COLORS,
     _are_observation_features,
     _are_observations,
     _are_variable_features,
     _are_variables,
+    _automatic_point_size,
     _build_tooltips,
+    _categorical_scale,
     _color_gradient,
     _determine_axis,
     _drop_nonfinite_rows,
@@ -107,6 +113,108 @@ def test_range_inclusive_small_range():
 def test_range_inclusive_zero_range():
     result = _range_inclusive(5.0, 5.0, 3)
     assert result == [5.0]
+
+
+# ---- _automatic_point_size ----
+
+
+def test_automatic_point_size_keeps_the_total_volume():
+    counts = [1_000, 2_700, 8_000, 17_000]
+    volumes = [count * _automatic_point_size(count) ** 3 for count in counts]
+    assert volumes == pytest.approx([volumes[0]] * len(counts))
+    assert _automatic_point_size(17_000) == pytest.approx(1.3)
+
+
+@pytest.mark.parametrize(("count", "size"), [(0, 4.0), (1, 4.0), (300, 4.0), (10**8, 0.1)])
+def test_automatic_point_size_is_limited(count, size):
+    assert _automatic_point_size(count) == size
+
+
+def test_automatic_point_size_falls_to_a_tenth_at_a_million_cells():
+    sizes = [_automatic_point_size(count) for count in (17_000, 17_001, 100_000, 1_000_000)]
+    assert sizes == sorted(sizes, reverse=True)
+    assert sizes[1] == pytest.approx(1.3, rel=1e-3)
+    assert sizes[-1] == pytest.approx(0.1)
+
+
+def test_embedding_plots_use_the_automatic_size_unless_given(adata):
+    automatic = cl.umap(adata).as_dict()["layers"][0]["size"]
+    assert automatic == pytest.approx(_automatic_point_size(adata.n_obs))
+    assert cl.umap(adata, size=0.8).as_dict()["layers"][0]["size"] == 0.8
+
+
+# ---- _categorical_scale ----
+
+
+@pytest.mark.parametrize("aesthetic", ["color", "fill"])
+@pytest.mark.parametrize("dtype", [pl.String, pl.Enum])
+def test_categorical_scale_never_changes_the_earlier_colors(aesthetic, dtype):
+    """Adding categories leaves the colors of the others alone; nulls do not count."""
+    names = [f"{index:02d}" for index in range(90)]
+
+    def values(count: int) -> list[str]:
+        series = pl.Series(
+            [*names[:count], None], dtype=dtype(names) if dtype is pl.Enum else dtype
+        )
+        scale = _categorical_scale(series, aesthetic).as_dict()
+        assert scale["aesthetic"] == aesthetic
+        return scale["values"]
+
+    assert len(set(_CATEGORY_COLORS)) == 90
+    assert _CATEGORY_COLORS[:30] == _BRIGHT_DUSK
+    for count in (0, 4, 30, 31, 90):
+        assert values(count) == _CATEGORY_COLORS[:count]
+
+
+def test_categorical_scale_keeps_colors_when_categories_are_filtered_out():
+    names = [str(index) for index in range(17)]
+    series = pl.Series(["12", "5", "12"], dtype=pl.Enum(names))
+    values = _categorical_scale(series, "color").as_dict()["values"]
+    assert values == [_CATEGORY_COLORS[5], _CATEGORY_COLORS[12]]
+
+
+def test_categorical_scale_warns_when_categories_share_a_color():
+    names = [str(index) for index in range(100)]
+    with pytest.warns(CellestialWarning, match=r"`barcode` has more categories.*scale_color_hue"):
+        scale = _categorical_scale(pl.Series("barcode", names), "color")
+    assert scale.as_dict()["values"] == _CATEGORY_COLORS + _CATEGORY_COLORS[:10]
+    # positions 5 and 95 share a color even though only two are plotted
+    with pytest.warns(CellestialWarning, match="2 plotted"):
+        _categorical_scale(pl.Series(["5", "95"], dtype=pl.Enum(names)), "color")
+
+
+def _rendered_colors(plot) -> set[str]:
+    """Return the palette colors found in the drawn plot."""
+    svg = plot.to_svg().lower()
+    return {color for color in _CATEGORY_COLORS if color in svg}
+
+
+def test_plots_of_a_few_groups_keep_the_colors_of_the_full_plot(adata):
+    key, groups = "leiden_res_0.50", ["5", "12"]
+    expected = {_CATEGORY_COLORS[5], _CATEGORY_COLORS[12]}
+    assert _rendered_colors(cl.umap(adata, key)) == set(_CATEGORY_COLORS[:17])
+    assert _rendered_colors(cl.umap(adata, key, groups=groups)) == expected
+    assert _rendered_colors(cl.umap(adata, key) + cl.highlight(groups)) == expected
+
+
+def test_highlight_keeps_a_scale_of_the_user(adata):
+    plot = cl.umap(adata, "cell_type_lvl1") + scale_color_manual(values=["#010203"] * 4)
+    assert not _rendered_colors(plot + cl.highlight("Monocytes"))
+
+
+def test_umap_draws_more_categories_than_the_palette(adata):
+    """`leiden_res_2.00` has 35 clusters, more than the palette's 30 colors."""
+    assert adata.obs["leiden_res_2.00"].nunique() > 30
+    assert "<svg" in cl.umap(adata, "leiden_res_2.00").to_svg()
+
+
+@pytest.mark.parametrize(("gradient"), [_color_gradient, _fill_gradient])
+def test_gradient_without_a_high_color_uses_the_dusk_blues(gradient):
+    """The low color leads into the ramp; a middle color ends at the darkest blue."""
+    series = pl.Series([0.0, 1.0, 2.0])
+    ramp = gradient(series, color_low="#e6e6e6").as_dict()["colors"]
+    assert (ramp[0], ramp[1], ramp[-1]) == ("#e6e6e6", "#b3d4ff", "#012854")
+    assert gradient(series, color_low="#e6e6e6", color_mid="red").as_dict()["high"] == "#012854"
 
 
 # ---- _color_gradient ----

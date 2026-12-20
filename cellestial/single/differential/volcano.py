@@ -24,6 +24,7 @@ from ggrust import (
 from ggrust.plot.core import FeatureSpec, LayerSpec
 from mudata import MuData
 
+from cellestial.frames._container import _AtlasContainer
 from cellestial.single.differential.utilities import (
     _build_volcano_frame,
     _reject_renamed_ranking_key,
@@ -37,18 +38,22 @@ from cellestial.util.errors import (
     _plural_type_message,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _container
+from cellestial.util.utilities import (
+    _is_atlas,
+    _modality_source,
+)
 
-# Default volcano palette (matches the conventional EnhancedVolcano-style look):
-# brick-red for up, soft cornflower-blue for down, medium-gray for non-significant.
+# Default volcano palette: the cherry (up) and blue (down) of the bright dusk palette,
+# medium-gray for non-significant.
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from ggrust.plot.subplots import SupPlotsSpec
 
 
 def volcano(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     group: str,
     *,
     modality: str | None = None,
@@ -58,8 +63,8 @@ def volcano(
     logfoldchange_threshold: float = 1.0,
     pvalue_threshold: float = 0.05,
     mapping: FeatureSpec | None = None,
-    color_up: str = "#b22222",
-    color_down: str = "#6495ed",
+    color_up: str = "#c61c71",
+    color_down: str = "#2f86e8",
     color_nonsignificant: str = "#bebebe",
     size: float = 2.0,
     alpha: float = 0.8,
@@ -93,7 +98,7 @@ def volcano(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object holding a precomputed differential
         expression ranking.
     group : str
@@ -119,10 +124,10 @@ def volcano(
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`. Merged on top of
         the default `aes(x=logfoldchange, y=negative_log_pvalue, color=significance)`.
-    color_up : str, default='#b22222'
-        Color for significantly up-regulated points (brick red).
-    color_down : str, default='#6495ed'
-        Color for significantly down-regulated points (soft cornflower blue).
+    color_up : str, default='#c61c71'
+        Color for significantly up-regulated points (cherry).
+    color_down : str, default='#2f86e8'
+        Color for significantly down-regulated points (blue).
     color_nonsignificant : str, default='#bebebe'
         Color for non-significant points (medium gray).
     size : float, default=2.0
@@ -236,6 +241,11 @@ def volcano(
     This mutates the input `AnnData`. Precompute a matching ranking and omit
     `group_by` to avoid mutation during plotting.
 
+    An Atlas stores no ranking, so `group_by` is required and its own
+    `rank_genes_groups` ranks the genes on each call; `rank_genes_kwargs` takes
+    that method's arguments. Genes are named by symbol when the symbol belongs
+    to one gene, else by ID.
+
     Examples
     --------
     A simple volcano plot.
@@ -256,11 +266,12 @@ def volcano(
         )
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
     _reject_renamed_ranking_key(geom_kwargs, "volcano")
-    # Stored analysis results live inside a single modality.
-    data = _container(data).select_modality(modality)
+    if not _is_atlas(data):
+        # Stored analysis results live inside a single modality.
+        data, group_by = _modality_source(data, modality, group_by)
 
     # CHECK: thresholds and counts, before any ranking is computed
     if not 0 < pvalue_threshold <= 1:
@@ -293,6 +304,17 @@ def volcano(
 
     # NAME: the p-value column after the values it holds
     pvalue_column = _resolve_pvalue_column(pvalue_column, use_adjusted_pvalue=use_adjusted_pvalue)
+
+    # COMPUTE: the ranking of an Atlas, which stores none
+    if _is_atlas(data):
+        data = _AtlasContainer(data).ranking(
+            group_by,
+            modality=modality,
+            ranking_key=ranking_key,
+            detection_rates_of=[group] if min_fraction_expressed is not None else (),
+            options=rank_genes_kwargs,
+        )
+        group_by = None
 
     # BUILD: dataframe via the helper
     frame = _build_volcano_frame(
@@ -464,7 +486,7 @@ def volcano(
 
 
 def volcanos(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     groups: Sequence[str],
     *,
     modality: str | None = None,
@@ -474,8 +496,8 @@ def volcanos(
     logfoldchange_threshold: float = 1.0,
     pvalue_threshold: float = 0.05,
     mapping: FeatureSpec | None = None,
-    color_up: str = "#b22222",
-    color_down: str = "#6495ed",
+    color_up: str = "#c61c71",
+    color_down: str = "#2f86e8",
     color_nonsignificant: str = "#bebebe",
     size: float = 2.0,
     alpha: float = 0.8,
@@ -524,7 +546,7 @@ def volcanos(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object holding a precomputed differential
         expression ranking.
     groups : Sequence[str]
@@ -548,9 +570,9 @@ def volcanos(
         P-value threshold used to label significance.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    color_up : str, default='#b22222'
+    color_up : str, default='#c61c71'
         Color for significantly up-regulated points.
-    color_down : str, default='#6495ed'
+    color_down : str, default='#2f86e8'
         Color for significantly down-regulated points.
     color_nonsignificant : str, default='#bebebe'
         Color for non-significant points.
@@ -670,6 +692,11 @@ def volcanos(
     This mutates the input `AnnData`. Precompute a matching ranking and omit
     `group_by` to avoid mutation during plotting.
 
+    An Atlas stores no ranking, so `group_by` is required and its own
+    `rank_genes_groups` ranks the genes on each call; `rank_genes_kwargs` takes
+    that method's arguments. Genes are named by symbol when the symbol belongs
+    to one gene, else by ID.
+
     Examples
     --------
     .. jupyter-execute::
@@ -698,6 +725,17 @@ def volcanos(
     if ncol is not None and ncol < 1:
         msg = f"`ncol` must be >= 1 or None, got {ncol}. Pass None to put every panel in one row."
         raise InvalidArgumentError(msg)
+
+    # COMPUTE: the ranking of an Atlas once for all panels
+    if _is_atlas(data):
+        data = _AtlasContainer(data).ranking(
+            group_by,
+            modality=modality,
+            ranking_key=ranking_key,
+            detection_rates_of=groups if min_fraction_expressed is not None else (),
+            options=rank_genes_kwargs,
+        )
+        group_by = modality = None
 
     plots = []
     for i, group in enumerate(groups):

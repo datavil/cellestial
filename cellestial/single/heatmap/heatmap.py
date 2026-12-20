@@ -49,11 +49,18 @@ from cellestial.util import (
     _warn,
 )
 from cellestial.util.errors import InvalidArgumentError, _unsupported_data_type
-from cellestial.util.utilities import _container_column, _modality_source
+from cellestial.util.utilities import (
+    _categorical_scale,
+    _container_column,
+    _dendrogram_source,
+    _is_atlas,
+    _ranking_source,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import FeatureSpec, PlotSpec
 
 _COLOR_BAR_LEGEND_SIZE = (70, 250)  # pixels (width, height)
@@ -61,7 +68,7 @@ _X_EXPAND = 0.05  # x axis padding on the left, as a fraction of the data range
 
 
 def heatmap(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -91,9 +98,9 @@ def heatmap(
     key_labels_width: float = 0.6,
     value_column: str = "value",
     variable_column: str = "variable",
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     axis: Literal[0, 1] | None = 0,
     observation_id_column: str = "Barcode",
@@ -108,7 +115,7 @@ def heatmap(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to include, placed on the x-axis. A mapping assigns
@@ -186,11 +193,11 @@ def heatmap(
         Name for the value column after unpivoting.
     variable_column : str, default='variable'
         Name for the variable column after unpivoting.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
@@ -242,6 +249,10 @@ def heatmap(
     `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
     result in `data.uns`. This mutates the input `AnnData`. Precompute the
     dendrogram under `dendrogram_key` to avoid mutation during plotting.
+
+    An Atlas stores neither, so both are computed on each call: `markers` ranks
+    the genes by `group_by`, which it then requires, and `dendrogram` clusters
+    the groups by their mean position in the embedding `X_pca`.
 
     Examples
     --------
@@ -334,12 +345,14 @@ def heatmap(
         cl.heatmap(data, markers=True, n_genes=5, aggregate=True)
 
     """
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     _check_markers_flag(markers)
     if markers:
-        results, local_group_by = _modality_source(data, modality, group_by)
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
         keys, group_by = _resolve_rank_genes_groups_args(
             results,
             ranking_key=ranking_key,
@@ -424,7 +437,8 @@ def heatmap(
     # DETERMINE: y order of groups
     if dendrogram:
         tree = _get_dendrogram_tree(
-            *_modality_source(data, modality, group_by), use_key=dendrogram_key
+            *_dendrogram_source(data, modality, group_by, use_key=dendrogram_key),
+            use_key=dendrogram_key,
         )
         y_order_groups = list(tree.ordered_labels)
     elif aggregate:
@@ -551,6 +565,7 @@ def heatmap(
             mapping=aes(x="x", xend="x", y="y_min", yend="y_max", color=group_by),
             size=group_bars_size,
         )
+        htmp += _categorical_scale(group_bar_frame[group_by], "color")
 
     # X scale: variable labels. Padded on the left only, so the last column meets
     # whatever sits right of the panel (dendrogram, legend).
@@ -627,7 +642,7 @@ def heatmap(
 
 
 def matrixplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | Mapping[str, Sequence[str]] | None = None,
     group_by: str | None = None,
     *,
@@ -653,9 +668,9 @@ def matrixplot(
     key_labels_width: float = 0.6,
     value_column: str = "value",
     variable_column: str = "variable",
-    color_low: str = "#0000ff",
+    color_low: str = "#2f6fe8",
     color_mid: str = "#ffffff",
-    color_high: str = "#ff0000",
+    color_high: str = "#e23b3b",
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     axis: Literal[0, 1] | None = 0,
     observation_id_column: str = "Barcode",
@@ -669,7 +684,7 @@ def matrixplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str] | Mapping[str, Sequence[str]] | None, default=None
         Variable keys to include, placed on the x-axis. A mapping assigns
@@ -734,11 +749,11 @@ def matrixplot(
         Name for the value column after unpivoting.
     variable_column : str, default='variable'
         Name for the variable column after unpivoting.
-    color_low : str, default='#0000ff'
+    color_low : str, default='#2f6fe8'
         Color for low values in the gradient.
     color_mid : str, default='#ffffff'
         Color for mid values in the gradient.
-    color_high : str, default='#ff0000'
+    color_high : str, default='#e23b3b'
         Color for high values in the gradient.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the color gradient.
@@ -769,6 +784,10 @@ def matrixplot(
     `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
     result in `data.uns`. This mutates the input `AnnData`. Precompute the
     dendrogram under `dendrogram_key` to avoid mutation during plotting.
+
+    An Atlas stores neither, so both are computed on each call: `markers` ranks
+    the genes by `group_by`, which it then requires, and `dendrogram` clusters
+    the groups by their mean position in the embedding `X_pca`.
 
     Examples
     --------

@@ -53,12 +53,39 @@ cl.umap(
     key="cell_type_lvl1",
     axis_type="arrow",
     legend_ondata=True,
-) + scale_color_hue()
+)
 ```
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/first-umap.svg" alt="UMAP coloured by cell type" width="600">
 </p>
+
+A [cytoplex](https://github.com/datavil/cytoplex) `Atlas` (cytoplex 0.2.1 or later) works the same way. Only the columns a plot needs are read, so the expression matrix never has to fit in memory:
+
+```python
+import cytoplex as cp
+
+atlas = cp.scan("pbmc3k.cpx").with_default_layer("log1p")
+
+cl.violin(atlas, key="LYZ")
+```
+
+Every plot runs the Atlas's plan. For several plots, read once and share the frame:
+
+```python
+genes = ["LYZ", "CD14", "MS4A1"]
+frame = cl.build_frame(atlas, variable_keys=genes, include_dimensions=2)
+
+cl.umap(atlas, key="LYZ", frame=frame)
+cl.umap(atlas, key="CD14", frame=frame)
+```
+
+An Atlas stores no rankings, so plots of marker genes rank them on request. Pass the column to rank by:
+
+```python
+cl.volcano(atlas, "B Cells", group_by="cell_type")
+cl.dotplot(atlas, markers=True, group_by="cell_type")
+```
 
 ## Examples
 
@@ -104,15 +131,13 @@ outlined = cl.umap(
     data,
     key="cell_type_lvl1",
     axis_type="arrow",
-    size=1.5,
     legend_ondata=True,
-) + scale_color_hue() + cl.cluster_outlines(groups=["Lymphocytes", "B Cells"])
+) + cl.cluster_outlines(groups=["Lymphocytes", "B Cells"])
 
 streamed = cl.umap(
     velocity_data,
     key="clusters_coarse",
     axis_type="arrow",
-    size=4,
     alpha=0.4,
     legend_ondata=True,
     ondata_color="black",
@@ -155,7 +180,7 @@ cl.heatmap(
     group_bars_labels=True,
     dendrogram=True,
     dendrogram_size=1,
-) + scale_fill_viridis()
+)
 ```
 
 </details>

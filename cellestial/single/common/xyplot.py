@@ -32,25 +32,35 @@ from cellestial.util import (
     _validate_tooltips,
 )
 from cellestial.util.errors import KeyNotFoundError, _unsupported_data_type
+from cellestial.util.utilities import _container, _is_atlas, _mapped_categorical_scales
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from cytoplex import Atlas
     from ggrust.plot.core import PlotSpec
     from polars import DataFrame
 
 
-def _observation_embeddings_cover(data: AnnData | MuData, feature_keys: Sequence[str]) -> bool:
+def _observation_embeddings_cover(
+    data: AnnData | MuData | Atlas, feature_keys: Sequence[str]
+) -> bool:
     """Whether `data` holds observation embeddings and every key is an observation column or variable."""
     if isinstance(data, (AnnData, MuData)):
         return bool(data.obsm) and all(
             key in data.obs.columns or key in data.var_names for key in feature_keys
         )
-    raise _unsupported_data_type(data, AnnData, MuData)
+    if _is_atlas(data):
+        container = _container(data)
+        columns = container.observation_columns()
+        return bool(container.observation_embedding_widths()) and all(
+            key in columns or container.owns_variable(key) for key in feature_keys
+        )
+    raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
 
 def xyplot(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     x: str,
     y: str,
     *,
@@ -72,7 +82,7 @@ def xyplot(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     x : str
         The key for the x-axis.
@@ -185,8 +195,8 @@ def xyplot(
 
     """
     # Handling Data types
-    if not isinstance(data, (AnnData, MuData)):
-        raise _unsupported_data_type(data, AnnData, MuData)
+    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
+        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
 
     # HANDLE: mapping
     _mapping = aes(x=x, y=y)
@@ -287,6 +297,10 @@ def xyplot(
         + labs(x=x, y=y)
         + _THEME_SCATTER
     )
+    # HANDLE: categories share the colors of the embedding plots
+    for scale in _mapped_categorical_scales(frame, mapping):
+        scttr += scale
+
     if interactive:
         scttr += ggtb(size_zoomin=-1)
 

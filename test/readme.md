@@ -1,1 +1,0 @@
-Quick testing ground for the functions.

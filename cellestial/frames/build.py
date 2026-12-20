@@ -9,7 +9,7 @@ from anndata import AnnData
 from mudata import MuData
 from scipy.sparse import issparse
 
-from cellestial.frames._container import _container
+from cellestial.frames._container import _AtlasContainer, _container
 from cellestial.util.errors import (
     DuplicateKeysError,
     InvalidArgumentError,
@@ -18,12 +18,13 @@ from cellestial.util.errors import (
     _did_you_mean,
     _unsupported_data_type,
 )
-from cellestial.util.utilities import _is_spatialdata
+from cellestial.util.utilities import _is_atlas, _is_spatialdata
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     import pandas as pd
+    from cytoplex import Atlas
     from polars import DataFrame
     from spatialdata import SpatialData
 
@@ -187,20 +188,7 @@ def _anndata_observations_frame(
     else:
         columns = [pl.Series(observation_id_column, container.observation_names())]
     # PART 2: ADD AnnData.obs
-    if isinstance(metadata_columns, str):
-        metadata_columns = [metadata_columns]
-    if metadata_columns is None:
-        selected_columns = list(part.columns)
-    else:
-        missing = [name for name in metadata_columns if name not in part.columns]
-        if missing:
-            msg = f"`metadata_columns` not found in observations: {missing}."
-            hint = _did_you_mean(missing, part.columns)
-            if hint:
-                msg += f" {hint}"
-            raise KeyNotFoundError(msg)
-        _reject_duplicate_keys(metadata_columns, "metadata_columns")
-        selected_columns = list(metadata_columns)
+    selected_columns = _select_metadata_columns(part.columns, metadata_columns, "observations")
     _reject_id_column_collision(columns, selected_columns, "observation_id_column", "observation")
     for key in selected_columns:
         if part.dtypes[key] == "category":
@@ -213,21 +201,7 @@ def _anndata_observations_frame(
         selected_embeddings = _select_embedding_keys(partm, dimension_keys)
         for X in selected_embeddings:
             total_columns = partm[X].shape[1]  # Number of dimensions (columns)
-            if isinstance(include_dimensions, int) and not isinstance(include_dimensions, bool):
-                if include_dimensions >= 0:
-                    column_count = min(include_dimensions, total_columns)
-                else:
-                    msg = (
-                        "`include_dimensions` cannot be a negative number, "
-                        f"but received {include_dimensions}."
-                    )
-                    raise InvalidArgumentError(msg)
-            elif isinstance(include_dimensions, bool):
-                column_count = total_columns
-            else:
-                msg = "Argument for `include_dimensions` MUST be either a `bool` or an `int` type."
-                msg += f" You provided type {type(include_dimensions)}"
-                raise InvalidArgumentTypeError(msg)
+            column_count = _dimension_count(total_columns, include_dimensions=include_dimensions)
 
             embedding = partm[X]
             if issparse(embedding):
@@ -307,20 +281,7 @@ def _anndata_variables_frame(
     else:
         columns = [pl.Series(variable_id_column, container.variable_names())]
     # PART 3: ADD AnnData.var
-    if isinstance(metadata_columns, str):
-        metadata_columns = [metadata_columns]
-    if metadata_columns is None:
-        selected_columns = list(part.columns)
-    else:
-        missing = [name for name in metadata_columns if name not in part.columns]
-        if missing:
-            msg = f"`metadata_columns` not found in variables: {missing}."
-            hint = _did_you_mean(missing, part.columns)
-            if hint:
-                msg += f" {hint}"
-            raise KeyNotFoundError(msg)
-        _reject_duplicate_keys(metadata_columns, "metadata_columns")
-        selected_columns = list(metadata_columns)
+    selected_columns = _select_metadata_columns(part.columns, metadata_columns, "variables")
     _reject_id_column_collision(columns, selected_columns, "variable_id_column", "variable")
     for key in selected_columns:
         if part.dtypes[key] == "category":
@@ -333,21 +294,7 @@ def _anndata_variables_frame(
         selected_embeddings = _select_embedding_keys(partm, dimension_keys)
         for X in selected_embeddings:
             total_columns = partm[X].shape[1]  # Number of dimensions (columns)
-            if isinstance(include_dimensions, int) and not isinstance(include_dimensions, bool):
-                if include_dimensions >= 0:
-                    column_count = min(include_dimensions, total_columns)
-                else:
-                    msg = (
-                        "`include_dimensions` cannot be a negative number, "
-                        f"but received {include_dimensions}."
-                    )
-                    raise InvalidArgumentError(msg)
-            elif isinstance(include_dimensions, bool):
-                column_count = total_columns
-            else:
-                msg = "Argument for `include_dimensions` MUST be either a `bool` or an `int` type."
-                msg += f" You provided type {type(include_dimensions)}"
-                raise InvalidArgumentTypeError(msg)
+            column_count = _dimension_count(total_columns, include_dimensions=include_dimensions)
 
             embedding = partm[X]
             if issparse(embedding):
@@ -358,6 +305,147 @@ def _anndata_variables_frame(
                 )
 
     return pl.DataFrame(columns)
+
+
+def _atlas_observations_frame(
+    data: Atlas,
+    /,
+    variable_keys: str | Sequence[str] | None = None,
+    *,
+    observation_id_column: str | None = "Barcode",
+    include_dimensions: bool | int = False,
+    metadata_columns: str | Sequence[str] | None = None,
+    dimension_keys: str | Sequence[str] | None = None,
+) -> DataFrame:
+    """
+    Build an Observations DataFrame from an Atlas, running its plan once.
+
+    Notes
+    -----
+    Takes the parameters of `_anndata_observations_frame`, and raises the same
+    errors. The plan runs a single time for all columns, and only the requested
+    variables are read.
+    """
+    container = _AtlasContainer(data)
+    if metadata_columns is None:
+        selected_columns = container.readable_observation_columns()
+    else:
+        selected_columns = _select_metadata_columns(
+            container.observation_columns(), metadata_columns, "observations"
+        )
+
+    id_column = [] if observation_id_column is None else [pl.Series(observation_id_column, [])]
+    _reject_id_column_collision(
+        id_column, selected_columns, "observation_id_column", "observation"
+    )
+
+    dimensions: list[tuple[str, int]] = []
+    if include_dimensions:
+        widths = container.observation_embedding_widths()
+        for name in _select_embedding_keys(widths, dimension_keys):
+            column_count = _dimension_count(widths[name], include_dimensions=include_dimensions)
+            dimensions.extend((name, index) for index in range(column_count))
+
+    if variable_keys is None:
+        variable_keys = []
+    elif isinstance(variable_keys, str):
+        variable_keys = [variable_keys]
+    _reject_duplicate_keys(variable_keys, "variable_keys")
+    # a key naming a column already in the frame is that column
+    present = {
+        observation_id_column,
+        *selected_columns,
+        *(f"{name.upper()}{index + 1}" for name, index in dimensions),
+    }
+    variable_keys = [key for key in variable_keys if key not in present]
+
+    identifiers, *columns = container.read_observations(
+        selected_columns, dimensions, variable_keys
+    )
+    if observation_id_column is not None:
+        columns.insert(0, identifiers.alias(observation_id_column))
+    return pl.DataFrame(columns)
+
+
+def _atlas_variables_frame(
+    data: Atlas,
+    *,
+    variable_id_column: str | None = "Variable",
+    include_dimensions: bool | int = False,
+    metadata_columns: str | Sequence[str] | None = None,
+    dimension_keys: str | Sequence[str] | None = None,
+) -> DataFrame:
+    """
+    Build a Variables DataFrame from an Atlas.
+
+    Notes
+    -----
+    Takes the parameters of `_anndata_variables_frame`, and raises the same
+    errors. Variables are identified by gene ID.
+    """
+    container = _AtlasContainer(data)
+    selected_columns = _select_metadata_columns(
+        container.variable_columns(), metadata_columns, "variables"
+    )
+    table = data.genes.to_polars()
+    if metadata_columns is None:  # the table leaves out stale columns
+        selected_columns = [name for name in selected_columns if name in table.columns]
+    else:
+        container.require_readable_variable_columns(selected_columns)
+    columns = []
+    if variable_id_column is not None:
+        columns = [table["gene_id"].alias(variable_id_column)]
+    _reject_id_column_collision(columns, selected_columns, "variable_id_column", "variable")
+    columns.extend(table[name] for name in selected_columns)
+
+    if include_dimensions:
+        embeddings = container.variable_embeddings()
+        for name in _select_embedding_keys(embeddings, dimension_keys):
+            embedding = embeddings[name]
+            column_count = _dimension_count(
+                embedding.shape[1], include_dimensions=include_dimensions
+            )
+            columns.extend(
+                pl.Series(f"{name.upper()}{index + 1}", embedding[:, index])
+                for index in range(column_count)
+            )
+    return pl.DataFrame(columns)
+
+
+def _select_metadata_columns(
+    available: Iterable[str], metadata_columns: str | Sequence[str] | None, axis_name: str
+) -> list[str]:
+    """Return the metadata columns to materialise, rejecting unknown and repeated names."""
+    available = list(available)
+    if metadata_columns is None:
+        return available
+    if isinstance(metadata_columns, str):
+        metadata_columns = [metadata_columns]
+    missing = [name for name in metadata_columns if name not in available]
+    if missing:
+        msg = f"`metadata_columns` not found in {axis_name}: {missing}."
+        hint = _did_you_mean(missing, available)
+        if hint:
+            msg += f" {hint}"
+        raise KeyNotFoundError(msg)
+    _reject_duplicate_keys(metadata_columns, "metadata_columns")
+    return list(metadata_columns)
+
+
+def _dimension_count(total_columns: int, *, include_dimensions: bool | int) -> int:
+    """Return how many of an embedding's `total_columns` dimensions to materialise."""
+    if isinstance(include_dimensions, bool):
+        return total_columns
+    if not isinstance(include_dimensions, int):
+        msg = "Argument for `include_dimensions` MUST be either a `bool` or an `int` type."
+        msg += f" You provided type {type(include_dimensions)}"
+        raise InvalidArgumentTypeError(msg)
+    if include_dimensions < 0:
+        msg = (
+            f"`include_dimensions` cannot be a negative number, but received {include_dimensions}."
+        )
+        raise InvalidArgumentError(msg)
+    return min(include_dimensions, total_columns)
 
 
 def _select_embedding_keys(embeddings, dimension_keys: str | Sequence[str] | None) -> list[str]:
@@ -387,7 +475,7 @@ def _select_embedding_keys(embeddings, dimension_keys: str | Sequence[str] | Non
 
 
 def build_frame(
-    data: AnnData | SpatialData | MuData,
+    data: AnnData | SpatialData | MuData | Atlas,
     *,
     variable_keys: str | Sequence[str] | None = None,
     axis: Literal[0, 1] | None = None,
@@ -402,7 +490,7 @@ def build_frame(
 
     Parameters
     ----------
-    data : AnnData | SpatialData | MuData
+    data : AnnData | SpatialData | MuData | Atlas
         The data object containing the variables.
     variable_keys : str | Sequence[str] | None
         Variable keys to add to the DataFrame. If None, no additional keys are added.
@@ -458,6 +546,13 @@ def build_frame(
     name works when it is unique across modalities, and `modality:name`
     disambiguates otherwise.
 
+    For an Atlas, variables are named by gene ID, or by symbol when the symbol
+    belongs to a single gene, and their values come from the default layer.
+    Building a frame runs the plan once. To make several plots, build one frame
+    with every key they need and pass it to each plot as `frame`, or plot from
+    `atlas.select_genes(ids).collect()`, which runs the plan once and keeps a
+    small Atlas of those genes.
+
     Examples
     --------
     Providing axis, 0 for observations axis and 1 for variables axis.
@@ -510,7 +605,7 @@ def build_frame(
         )
         raise InvalidArgumentError(msg)
 
-    if isinstance(data, (AnnData, MuData)):
+    if isinstance(data, (AnnData, MuData)) or _is_atlas(data):
         if isinstance(axis, bool):  # `True == 1`, so a bool would pass as an axis
             msg = f"`axis` must be 0 for observations or 1 for variables, but received {axis!r}."
             raise InvalidArgumentError(msg)
@@ -519,22 +614,41 @@ def build_frame(
             axis = 0
 
         if axis == 0:
-            frame = _anndata_observations_frame(
-                data,
-                variable_keys=variable_keys,
-                observation_id_column=observation_id_column,
-                include_dimensions=include_dimensions,
-                metadata_columns=metadata_columns,
-                dimension_keys=dimension_keys,
-            )
+            if _is_atlas(data):
+                frame = _atlas_observations_frame(
+                    data,
+                    variable_keys=variable_keys,
+                    observation_id_column=observation_id_column,
+                    include_dimensions=include_dimensions,
+                    metadata_columns=metadata_columns,
+                    dimension_keys=dimension_keys,
+                )
+            else:
+                frame = _anndata_observations_frame(
+                    data,
+                    variable_keys=variable_keys,
+                    observation_id_column=observation_id_column,
+                    include_dimensions=include_dimensions,
+                    metadata_columns=metadata_columns,
+                    dimension_keys=dimension_keys,
+                )
         elif axis == 1:
-            frame = _anndata_variables_frame(
-                data,
-                variable_id_column=variable_id_column,
-                include_dimensions=include_dimensions,
-                metadata_columns=metadata_columns,
-                dimension_keys=dimension_keys,
-            )
+            if _is_atlas(data):
+                frame = _atlas_variables_frame(
+                    data,
+                    variable_id_column=variable_id_column,
+                    include_dimensions=include_dimensions,
+                    metadata_columns=metadata_columns,
+                    dimension_keys=dimension_keys,
+                )
+            else:
+                frame = _anndata_variables_frame(
+                    data,
+                    variable_id_column=variable_id_column,
+                    include_dimensions=include_dimensions,
+                    metadata_columns=metadata_columns,
+                    dimension_keys=dimension_keys,
+                )
         elif axis is None:
             msg = "`axis` parameter must be specified, 0 for observations, 1 for variables."
             raise InvalidArgumentError(msg)
@@ -542,6 +656,6 @@ def build_frame(
             msg = f"`axis` must be 0 for observations or 1 for variables, but received {axis!r}."
             raise InvalidArgumentError(msg)
     else:
-        raise _unsupported_data_type(data, AnnData, "SpatialData", MuData)
+        raise _unsupported_data_type(data, AnnData, "SpatialData", MuData, "Atlas")
 
     return frame

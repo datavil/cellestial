@@ -39,6 +39,10 @@
 - [Project: build_frame categoricals are pl.Enum](project_build_frame_enum.md) — Source category order via pl.Enum; accept Enum in dtype checks, cast to String before string compares/joins
 - [Feedback: Quick plots keep default fill](feedback_quick_plots_keep_default_fill.md) — `highest_expressed_genes` keeps per-gene fill; no-promotion rule not applied to convenience plots
 - [Project: Layer 0 carries the mapping](project_layer_zero_mapping.md) — Deferred `+` layers read aesthetics from layer 0; underlays (e.g. `outline=True`) must carry the main mapping with constants overriding
+- [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns slow every read
+- [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
+- [Project: ggrust mirrors images on a reversed axis](project_ggrust_image_reversed_axis.md) — `geom_imshow` + `scale_y_reverse` draws upside down; spatial passes a flipped `extent`
+- [Project: Default colors by position](project_default_colors_by_position.md) — Category colors depend on position only; no count-based palette switch, filtered groups keep their color
 
 
 ---
@@ -449,7 +453,7 @@ type: project
 
 ## single/core/dimensional.py + subdimensional.py + subdimensionals.py
 
-- `dimensional(data, key, dimensions, xy, ...)` — Core dim-reduction plot; handles categorical (Set2) vs continuous (gradient) color; axis_type: None/axis/arrow; legend_ondata at centroids
+- `dimensional(data, key, dimensions, xy, ...)` — Core dim-reduction plot; handles categorical (bright dusk) vs continuous (gradient) color; axis_type: None/axis/arrow; legend_ondata at centroids
 - `umap()`, `tsne()`, `pca()` — Wrappers calling dimensional() with preset dimensions param
 - `expression(key)` — Like umap but validates key is a gene; defaults axis_type="arrow"
 - `dimensionals(data, keys, ...)` — Grid: one dimensional plot per key
@@ -567,7 +571,7 @@ interactive: bool = False
 ### Color/fill parameters
 - Geom level: `geom_fill`, `geom_color`, `point_color`
 - Scale level: `color_low`, `color_mid`, `color_high`, `midpoint`
-- Discrete: `scale_color_brewer(palette="Set2")` — always Set2 for categoricals
+- Discrete: `_categorical_scale(series, aesthetic)`: `_BRIGHT_DUSK` (30 colors, order matters: first 8 are color-blind safe), evenly spaced hues above 30 categories
 - Continuous: `_color_gradient()` for expression/numeric data
 
 ### Default naming parameters
@@ -596,7 +600,7 @@ variable_id_column: str = "Variable"      # gene identifier column
   helpers were removed.
 
 ## Color logic
-- **Categorical key** → `scale_color_brewer(palette="Set2")`
+- **Categorical key** → `_categorical_scale(...)` (bright dusk; numbers run grey through the dusk blues)
 - **Continuous key** → `_color_gradient(low, mid, high, midpoint)`
   - 2-color: `scale_color_continuous(low, high)`
   - 3-color: `scale_color_gradient2(low, mid, high, midpoint)`
@@ -1017,7 +1021,7 @@ metadata:
   modified: 2026-11-22T20:30:00.000Z
 ---
 
-`cl.datasets.bone_marrow()` (renamed from `pbmc3k` on 2026-11-25; `pbmc3k` now loads the real 10x PBMC 3k (`pbmc3k_10x_pped.h5ad`, labels in `cell_type`, built by `scripts/build_pbmc3k.py`); file `bone_marrow_pped.h5ad`, hosted in the datavil/cellestial-datasets Hugging Face repo with the other bundled datasets) (17041 cells, samples s1d1/s1d3) is the bone marrow sample of the scanpy "Preprocessing and clustering" tutorial, not PBMC. Its `cell_type_lvl1` used to be wrong: `test/get_data.py` mistyped the tutorial mapping of `leiden_res_0.02` (clusters 2 "B Cells" and 3 "Erythroid" swapped, cluster 4 left null). Fixed 2026-11-22: the loader now downloads `pbmc3k_pped_v2.h5ad` (built by `scripts/fix_pbmc3k_labels.py`) with scanpy's mapping {0: Lymphocytes, 1: Monocytes, 2: B Cells, 3: Erythroid, 4: Erythroid}, no null labels. Record: `plans/pbmc3k_labels.md`.
+`cl.datasets.bone_marrow()` (renamed from `pbmc3k` on 2026-11-25; `pbmc3k` now loads the real 10x PBMC 3k (`pbmc3k_10x_pped.h5ad`, labels in `cell_type`, built by `scripts/build_pbmc3k.py`); file `bone_marrow_pped.h5ad`, hosted in the datavil/cellestial-datasets Hugging Face repo with the other bundled datasets) (17041 cells, samples s1d1/s1d3) is the bone marrow sample of the scanpy "Preprocessing and clustering" tutorial, not PBMC. Its `cell_type_lvl1` used to be wrong: `scripts/build_datasets.py` mistyped the tutorial mapping of `leiden_res_0.02` (clusters 2 "B Cells" and 3 "Erythroid" swapped, cluster 4 left null). Fixed 2026-11-22: the loader now downloads `pbmc3k_pped_v2.h5ad` (built by `scripts/fix_pbmc3k_labels.py`) with scanpy's mapping {0: Lymphocytes, 1: Monocytes, 2: B Cells, 3: Erythroid, 4: Erythroid}, no null labels. Record: `plans/pbmc3k_labels.md`.
 
 **Why:** Old caches (`pbmc3k_pped.h5ad`) still carry the wrong labels and 1767 null cells; the versioned file name is what moves users off them.
 
@@ -1076,3 +1080,70 @@ Deferred layers (`ondata_legend`, `highlight`, `stream`, `bracket`, `cluster_out
 **How to apply:** when drawing anything beneath a plot's main layer, give it the main layer's mapping (constants override), or `+` layers will read the wrong layer. Related: [[project-deferred-layers-read-frame]].
 
 - Logo: the design record, final assets and generator live in [design/logo/](design/logo/README.md). Read it before any re-design.
+
+## Source: project_atlas_container.md
+
+---
+name: project-atlas-container
+description: cytoplex Atlas support routes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns make every read slow
+metadata:
+  type: project
+---
+
+cytoplex `Atlas` support goes through `_AtlasContainer` in `frames/_container.py`, next to the MuData one ([[project-mudata-container]]).
+
+**Why:** every read of an Atlas runs its lazy plan, so a frame must come from a single `Atlas.select` call; names and embedding widths come from `features()` / `schema()`, which read nothing.
+
+**How to apply:**
+- Never add per-column or per-embedding reads to a plot; extend `read_observations` instead.
+- An Atlas stores no results. `_AtlasContainer.ranking` / `.dendrogram` compute them and return a small AnnData in the stored layout, so plot code has one path. `elbow` reads the variances kept with the PCA (cytoplex 0.2.1 or later; older stores have none).
+- cytoplex's ranking reads the layer the latest step wrote, while plotted values read the default layer; the two can differ, by design.
+- scipy rounds p-values below 1e-307 to zero and cytoplex does not: clip before comparing volcano heights.
+- Explicitly reading a stale column raises; reading the whole table leaves it out.
+- Slow reads on stores with a unique string column per cell were cytoplex's bug, fixed in 0.2.1. For such problems see [[feedback-cytoplex-issues]].
+- Several plots from one Atlas: share one `build_frame` through `frame=`, or `select_genes(ids).collect()`. Per-gene reads cost about 6x one joint read.
+
+## Source: feedback_cytoplex_issues.md
+
+---
+name: feedback-cytoplex-issues
+description: Problems caused by cytoplex get an issue at datavil/cytoplex, never a workaround in cellestial
+metadata:
+  type: feedback
+---
+
+When a problem seems to stem from cytoplex, open an issue at datavil/cytoplex instead of working around it in cellestial or telling users to.
+
+**Why:** cytoplex is in its infancy and by the same author; it should be fixed at the source (user, 2026-12-13).
+
+**How to apply:** confirm on cytoplex's current `main`, check `deviations.md` and existing issues first, and follow the issue format in cytoplex's AGENTS.md ("Bugs: open an issue"). See [[project-atlas-container]].
+
+## Source: project_ggrust_image_reversed_axis.md
+
+---
+name: project_ggrust_image_reversed_axis
+description: ggrust mirrors geom_imshow under scale_y_reverse (lets-plot kept it upright); spatial passes a flipped extent
+metadata:
+  type: project
+---
+
+ggrust draws `geom_imshow` upside down when the y axis is reversed; lets-plot kept the image upright. `spatial` therefore passes `extent=[-0.5, width - 0.5, height - 0.5, -0.5]` so the first row sits at y = 0.
+
+**Why:** tissue images were upside down under correct spots from 0.61.0 to 1.0.2, unnoticed because tests only checked specs.
+
+**How to apply:** check image plots by rendering real tissue and comparing spots with the tissue edge. `test_spatial_image_is_upright_under_the_spots` fails if ggrust changes this. Spot size uses `size_unit="x"` (axis units), so it follows `ggsize` and `crop`.
+
+## Source: project_default_colors_by_position.md
+
+---
+name: default-colors-by-position
+description: Category colors depend on position only; no count-based palette switch, filtered groups keep their color
+metadata:
+  type: project
+---
+
+Default category colors depend only on the position of a category in the column's full category list (`_categorical_scale`, `_CATEGORY_COLORS`: bright dusk, then darker, then lighter, 90 in all). Never choose a palette by the number of groups, and never number only the plotted groups.
+
+**Why:** cellestial forbids unpredictable behavior. The first version switched to hue above 30 groups, which recolored every group, and `groups=`/`highlight` recolored the remaining ones. The user rejected the switch on 2026-12-20.
+
+**How to apply:** pass the filtered `pl.Enum` column (its dtype keeps the dropped categories) to `_categorical_scale`. A dict of colors in `scale_color_manual` is no alternative: ggrust turns its keys into breaks, so absent groups show up in the legend. Layers that filter later (`highlight`) must add the scale for the groups that remain.

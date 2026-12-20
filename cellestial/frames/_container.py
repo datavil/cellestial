@@ -2,7 +2,7 @@ from __future__ import annotations
 
 __lazy_modules__ = ["anndata", "mudata", "numpy", "pandas", "scipy.sparse"]
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -14,15 +14,18 @@ from scipy.sparse import issparse
 from cellestial.util.errors import (
     AmbiguousColumnError,
     AmbiguousVariableError,
+    InvalidArgumentError,
     KeyNotFoundError,
     VariableNotFoundError,
     _did_you_mean,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _is_atlas
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
+    from cytoplex import Atlas
     from numpy.typing import NDArray
 
 
@@ -148,6 +151,10 @@ class _Container:
     def observation_embeddings(self) -> dict[str, NDArray]:
         """Return the observation-axis embeddings."""
         return {name: _as_array(value) for name, value in self._data.obsm.items()}
+
+    def observation_embedding_widths(self) -> dict[str, int]:
+        """Return the number of dimensions of each observation-axis embedding."""
+        return {name: value.shape[1] for name, value in self.observation_embeddings().items()}
 
     def variable_embeddings(self) -> dict[str, NDArray]:
         """Return the variable-axis embeddings."""
@@ -493,6 +500,483 @@ class _MuDataContainer(_Container):
         return pl.Series(key, aligned)
 
 
+class _AtlasContainer(_Container):
+    """
+    Container for a cytoplex Atlas, a lazy plan over an on-disk store.
+
+    Notes
+    -----
+    Internal, see `_Container`. Reading data runs the plan, so names, columns
+    and embedding widths are answered from its schema, and
+    `read_observations` fetches everything a frame needs in a single run. The
+    expression matrix is never read whole: only the requested variables are.
+
+    Variables are named by gene ID. A gene symbol works too when it belongs to
+    exactly one gene.
+    """
+
+    __slots__ = ("_variable_names", "_variable_table")
+
+    _data: Atlas  # ty: ignore[incompatible-attribute-override]
+
+    def __init__(self, data: Atlas) -> None:
+        self._data = data
+        self._variable_table: pl.DataFrame | None = None
+        self._variable_names: pd.Index | None = None
+
+    def _variables(self) -> pl.DataFrame:
+        """Return the gene IDs and symbols (`id`, `symbol`) the plan can read, from its schema."""
+        if self._variable_table is None:
+            # Features are named `layer:gene_id`; neither part can contain a colon.
+            self._variable_table = (
+                self._data.features()
+                .filter(pl.col("kind") == "gene")
+                .select(pl.col("feature").str.split(":").list.last().alias("id"), "symbol")
+                .unique("id", keep="first", maintain_order=True)
+            )
+        return self._variable_table
+
+    def observation_metadata(self) -> pd.DataFrame:
+        return self._data.cells.to_polars().to_pandas().set_index("cell_id")
+
+    def variable_metadata(self) -> pd.DataFrame:
+        return self._data.genes.to_polars().to_pandas().set_index("gene_id")
+
+    def observation_columns(self) -> pd.Index:
+        return pd.Index([name for name in self._data.cells.names() if name != "cell_id"])
+
+    def variable_columns(self) -> pd.Index:
+        return pd.Index([name for name in self._data.genes.names() if name != "gene_id"])
+
+    def observation_names(self) -> pd.Index:
+        return pd.Index(self._data.cell_ids().to_list())
+
+    def variable_names(self) -> pd.Index:
+        """Return every name a variable answers to: the gene IDs, then the symbols."""
+        if self._variable_names is None:
+            table = self._variables()
+            names = [*table["id"], *table["symbol"].drop_nulls()]
+            self._variable_names = pd.Index(names).unique()
+        return self._variable_names
+
+    def n_observations(self) -> int:
+        return self._data.count_cells()
+
+    def _require_observation_column(self, column: str) -> None:
+        """Raise `KeyNotFoundError` when `column` is not an observation column."""
+        columns = self.observation_columns()
+        if column not in columns:
+            hint = _did_you_mean(column, columns)
+            msg = f"`group_by={column!r}` is not an observation column of the `Atlas`."
+            raise KeyNotFoundError(
+                f"{msg} {hint}" if hint else f"{msg} Available: {list(columns)}."
+            )
+
+    def _display_names(self) -> dict[str, str]:
+        """Return the name of each gene ID: its symbol when that names this gene only, or the ID."""
+        table = self._variables()
+        identifiers = set(table["id"])
+        counts = table["symbol"].value_counts()
+        repeated = set(counts.filter(pl.col("count") > 1)["symbol"])
+        return {
+            identifier: identifier
+            if not symbol or symbol in repeated or symbol in identifiers
+            else symbol
+            for identifier, symbol in table.iter_rows()
+        }
+
+    def ranking(
+        self,
+        group_by: str | None,
+        *,
+        modality: str | None = None,
+        ranking_key: str = "rank_genes_groups",
+        detection_rates_of: Sequence[str] = (),
+        options: Mapping[str, Any] | None = None,
+    ) -> AnnData:
+        """
+        Rank the genes of each group and return the result as a stored ranking.
+
+        Parameters
+        ----------
+        group_by : str | None
+            Observation column whose values are the groups.
+        modality : str | None, default=None
+            Rejected, an Atlas has no modalities.
+        ranking_key : str, default='rank_genes_groups'
+            Key to store the ranking under.
+        detection_rates_of : Sequence[str], default=()
+            Groups to add detection rates for (the fraction of a group's cells
+            with a non-zero value), in one more run of the plan for each.
+        options : Mapping[str, Any] | None, default=None
+            Arguments of the Atlas's own ranking.
+
+        Returns
+        -------
+        AnnData
+            An object without cells that holds only the ranking.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If `group_by` is missing, or the Atlas refuses the ranking.
+        KeyNotFoundError
+            If `group_by` is not an observation column.
+
+        Notes
+        -----
+        Genes are named by symbol when the symbol belongs to one gene, else by ID.
+        """
+        from cytoplex.errors import CytoplexError
+
+        self.select_modality(modality)
+        if group_by is None:
+            msg = (
+                "An `Atlas` stores no gene ranking, so the genes are ranked on request. "
+                f"Pass the column to rank by as `group_by`, one of: {list(self.observation_columns())}."
+            )
+            raise InvalidArgumentError(msg)
+        self._require_observation_column(group_by)
+        options = dict(options or {})
+        try:
+            ranked = self._data.rank_genes_groups(group_by, **options).collect()
+        # Polars wraps an error raised while the ranking runs in its own. A `TypeError`
+        # is an argument the Atlas's ranking does not take.
+        except (CytoplexError, pl.exceptions.ComputeError, TypeError) as error:
+            msg = f"The `Atlas` cannot rank genes by `{group_by}`: {error}"
+            raise InvalidArgumentError(msg) from error
+
+        display_names = self._display_names()
+        ranked = ranked.with_columns(
+            pl.col("group").cast(pl.String),
+            pl.col("gene_id").replace_strict(display_names, return_dtype=pl.String).alias("name"),
+        )
+        groups = ranked["group"].unique(maintain_order=True).to_list()
+        parts = [ranked.filter(pl.col("group") == group) for group in groups]
+        record: dict[str, Any] = {"params": {"groupby": group_by, **options}}
+        for field, column, dtype in (
+            ("names", "name", object),
+            ("scores", "statistic", np.float64),
+            ("logfoldchanges", "log_fold_change", np.float64),
+            ("pvals", "p_value", np.float64),
+            ("pvals_adj", "adjusted_p_value", np.float64),
+        ):
+            record[field] = np.rec.fromarrays(
+                [part[column].to_numpy() for part in parts],
+                dtype=[(group, dtype) for group in groups],
+            )
+        if detection_rates_of:
+            record["pts"] = pd.DataFrame(
+                {
+                    group: self._detection_rates(group_by, group, layer=options.get("layer"))
+                    for group in detection_rates_of
+                    if group in groups
+                }
+            ).rename(index=display_names)
+        return AnnData(uns={ranking_key: record})
+
+    def _detection_rates(self, group_by: str, group: str, *, layer: str | None) -> pd.Series:
+        """Return the fraction of the cells of `group` in which each gene ID is non-zero."""
+        from cytoplex import cell_column, qc
+
+        # Compare with the stored value: `group` is its text form (e.g. "1" of an integer column).
+        values = self._data.pull(group_by).unique().drop_nulls().to_list()
+        # A boolean is named in lower case.
+        value = next(value for value in values if group in (str(value), str(value).lower()))
+        cells = self._data.filter(cell_column(group_by) == value)
+        genes = cells.with_genes(cellestial_detected=qc.cells_detected(layer=layer)).genes
+        table = genes.to_polars()
+        fractions = table["cellestial_detected"] / cells.count_cells()
+        return pd.Series(fractions.to_numpy(), index=table["gene_id"].to_list())
+
+    def dendrogram(
+        self, group_by: str, *, modality: str | None = None, use_key: str | None = None
+    ) -> AnnData:
+        """
+        Cluster the groups by their mean PCA position and return the stored dendrogram.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If fewer than two groups have cells.
+        KeyNotFoundError
+            If `use_key` names a stored dendrogram, `group_by` is not an
+            observation column, or the Atlas has no `X_pca` embedding.
+
+        Notes
+        -----
+        Equals the dendrogram computed for an object with the same PCA. Cells
+        without a group and groups without cells are left out.
+        """
+        self.select_modality(modality)
+        if use_key is not None:
+            msg = (
+                f"`dendrogram_key={use_key!r}` was given but an `Atlas` stores no dendrograms. "
+                "Drop the argument to compute one."
+            )
+            raise KeyNotFoundError(msg)
+        self._require_observation_column(group_by)
+        widths = self.observation_embedding_widths()
+        if "X_pca" not in widths:
+            msg = (
+                "A dendrogram is computed from the PCA, but the `Atlas` has no embedding named "
+                f"`X_pca` (it has {list(widths)}). Add one with `data.pca(seed=0)` or "
+                "`data.with_embedding('X_pca', values)`, or set `dendrogram=False`."
+            )
+            raise KeyNotFoundError(msg)
+        import scanpy as sc
+
+        _, groups, *components = self.read_observations(
+            [group_by], [("X_pca", index) for index in range(widths["X_pca"])]
+        )
+        present = groups.is_not_null()
+        labels = groups.filter(present)
+        if not isinstance(labels.dtype, pl.Enum):
+            order = labels.unique().sort().cast(pl.String).to_list()
+            labels = labels.cast(pl.String).cast(pl.Enum(order))
+        if labels.n_unique() < 2:
+            msg = (
+                f"A dendrogram needs at least two groups, but `{group_by}` has "
+                f"{labels.n_unique()} with cells. Set `dendrogram=False`."
+            )
+            raise InvalidArgumentError(msg)
+        observations = pd.DataFrame({group_by: labels.to_pandas().cat.remove_unused_categories()})
+        observations.index = observations.index.astype(str)
+        holder = AnnData(obs=observations)
+        holder.obsm["X_pca"] = pl.DataFrame(components).filter(present).to_numpy()
+        sc.tl.dendrogram(holder, groupby=group_by, use_rep="X_pca")
+        return holder
+
+    def pca_variance_ratio(self, use_key: str) -> NDArray:
+        """
+        Return the variance ratio of each component of a PCA.
+
+        Raises
+        ------
+        KeyNotFoundError
+            If there is no such PCA, or it was stored without its variances.
+
+        Notes
+        -----
+        `use_key` is the name of the embedding, with or without its `X_` prefix.
+        """
+        from cytoplex.errors import CytoplexError
+
+        widths = self.observation_embedding_widths()
+        name = use_key if use_key in widths else f"X_{use_key}"
+        if name not in widths:
+            msg = (
+                f"`pca_key={use_key!r}` names no embedding of the `Atlas` (it has {list(widths)}). "
+                "Pass the name of a PCA, or compute one with `data.pca(seed=0)`."
+            )
+            raise KeyNotFoundError(msg)
+        try:
+            return self._data.embedding(name).variance_ratio()["variance_ratio"].to_numpy()
+        except CytoplexError as error:
+            msg = (
+                f"The embedding `{name}` of the `Atlas` has no variance ratios: {error}\n"
+                "Compute them with `data.pca(seed=0)`."
+            )
+            raise KeyNotFoundError(msg) from error
+
+    def highest_expressed(self, n: int) -> pl.DataFrame:
+        """
+        Return the percentage of each cell's total in the `n` genes with the highest mean percentage.
+
+        Raises
+        ------
+        InvalidArgumentError
+            If `n` exceeds the number of genes, or the Atlas cannot compute the percentages.
+
+        Notes
+        -----
+        Genes are in descending order of their mean, named as in `ranking`.
+        """
+        from cytoplex import qc
+        from cytoplex.errors import CytoplexError
+
+        available = self._data.count_genes()
+        if n > available:
+            msg = f"Requested n={n} genes, but only {available} genes available in data."
+            raise InvalidArgumentError(msg)
+        layer = "cellestial_percentage"
+        try:
+            percentages = self._data.normalize_total(100, into=layer)
+            table = percentages.with_genes(
+                cellestial_mean=qc.gene_mean_counts(layer=layer)
+            ).genes.to_polars()
+            top = np.argsort(table["cellestial_mean"].to_numpy())[::-1][:n]
+            frame = percentages.pull_genes(table["gene_id"][top].to_list(), layer=layer)
+        except CytoplexError as error:
+            msg = f"The `Atlas` cannot compute the percentage of each gene: {error}"
+            raise InvalidArgumentError(msg) from error
+        return frame.drop("cell_id").rename(self._display_names(), strict=False)
+
+    def _embedding_widths(self, axis: str) -> dict[str, int]:
+        return {
+            embedding["name"]: embedding["width"]
+            for embedding in self._data.schema()["embeddings"]
+            if embedding["axis"] == axis
+        }
+
+    def observation_embedding_widths(self) -> dict[str, int]:
+        return self._embedding_widths("cells")
+
+    def observation_embeddings(self) -> dict[str, NDArray]:
+        return {
+            name: self._data.embedding(name).to_numpy() for name in self._embedding_widths("cells")
+        }
+
+    def variable_embeddings(self) -> dict[str, NDArray]:
+        return {
+            name: self._data.embedding(name).to_numpy() for name in self._embedding_widths("genes")
+        }
+
+    def owns_variable(self, key: str) -> bool:
+        return key in self.variable_names()
+
+    def resolve_variable(self, key: str) -> tuple[None, str]:
+        """
+        Resolve `key`, a gene ID or a symbol, to a gene ID.
+
+        Raises
+        ------
+        VariableNotFoundError
+            If `key` is neither a gene ID nor a symbol.
+        AmbiguousVariableError
+            If `key` is the symbol of more than one gene.
+
+        Notes
+        -----
+        A gene ID wins over another gene's symbol, so every gene stays reachable.
+        """
+        if key not in self.variable_names():
+            msg = f"Keys not found in variable names (gene IDs and symbols): [{key!r}]"
+            hint = _did_you_mean(key, self.variable_names())
+            if hint:
+                msg += f". {hint}"
+            raise VariableNotFoundError(msg)
+        table = self._variables()
+        if key in table["id"]:
+            return None, key
+        owners = table.filter(pl.col("symbol") == key)["id"].to_list()
+        if len(owners) > 1:
+            msg = (
+                f"`{key}` is the symbol of more than one gene. Pass the gene ID instead, "
+                f"one of: {owners}."
+            )
+            raise AmbiguousVariableError(msg)
+        return None, owners[0]
+
+    def fetch_variable_columns(self, keys: Sequence[str]) -> list[pl.Series]:
+        return self.read_observations(variable_keys=keys)[1:]
+
+    def readable_observation_columns(self) -> list[str]:
+        """
+        Return the observation columns a plan can still read.
+
+        Notes
+        -----
+        A later step of the plan can make a stored column stale (a QC total
+        after genes are filtered out). Reading the whole table leaves such
+        columns out; reading one by name raises.
+        """
+        from cytoplex import cell_column
+        from cytoplex.errors import StaleColumnError
+
+        readable = []
+        for name in self.observation_columns():
+            try:
+                self._data.resolve(cell_column(name))
+            except StaleColumnError:
+                continue
+            readable.append(name)
+        return readable
+
+    def require_readable_variable_columns(self, names: Sequence[str]) -> None:
+        """
+        Reject variable columns that a later step of the plan made stale.
+
+        Raises
+        ------
+        KeyNotFoundError
+            If a column can no longer be read.
+        """
+        from cytoplex import gene_column
+        from cytoplex.errors import StaleColumnError
+
+        for name in names:
+            try:
+                self._data.resolve(gene_column(name))
+            except StaleColumnError as error:
+                msg = f"The `Atlas` cannot provide the requested columns: {error}"
+                raise KeyNotFoundError(msg) from error
+
+    def read_observations(
+        self,
+        metadata_columns: Sequence[str] = (),
+        dimensions: Sequence[tuple[str, int]] = (),
+        variable_keys: Sequence[str] = (),
+    ) -> list[pl.Series]:
+        """
+        Return the cell IDs and the requested columns, running the plan once.
+
+        Parameters
+        ----------
+        metadata_columns : Sequence[str]
+            Observation metadata columns.
+        dimensions : Sequence[tuple[str, int]]
+            Embedding dimensions, as the embedding's name and the 0-based dimension.
+        variable_keys : Sequence[str]
+            Gene IDs or symbols.
+
+        Returns
+        -------
+        list[pl.Series]
+            The cell IDs, then one series per request in the order given.
+            Variables are named as requested and dimensions `NAME1`, `NAME2`, ...
+
+        Raises
+        ------
+        VariableNotFoundError
+            If a variable key is neither a gene ID nor a symbol.
+        AmbiguousVariableError
+            If a variable key is the symbol of more than one gene.
+        KeyNotFoundError
+            If the plan cannot read a request: it has no default layer, or an
+            earlier step removed a gene or made a column stale.
+        """
+        from cytoplex import gene_expression
+        from cytoplex.errors import ResolutionError, StaleColumnError
+
+        features = [
+            *(f"meta:{name}" for name in metadata_columns),
+            *(f"{name}:{index}" for name, index in dimensions),
+        ]
+        # Numbered names, since a key could clash with an argument of `select`.
+        expressions = {
+            f"variable_{index}": gene_expression(self.resolve_variable(key)[1])
+            for index, key in enumerate(variable_keys)
+        }
+        if not features and not expressions:
+            return [self._data.cell_ids()]
+        try:
+            frame = self._data.select(*features, **expressions)  # ty: ignore[invalid-argument-type]
+        except (ResolutionError, StaleColumnError) as error:
+            msg = f"The `Atlas` cannot provide the requested columns: {error}"
+            raise KeyNotFoundError(msg) from error
+
+        names = [
+            "cell_id",
+            *metadata_columns,
+            *(f"{name.upper()}{index + 1}" for name, index in dimensions),
+            *variable_keys,
+        ]
+        return [
+            series.alias(name) for series, name in zip(frame.get_columns(), names, strict=True)
+        ]
+
+
 def _container(data: object) -> _Container:
     """
     Return the container view for `data`.
@@ -506,4 +990,6 @@ def _container(data: object) -> _Container:
         return _MuDataContainer(data)
     if isinstance(data, AnnData):
         return _Container(data)
-    raise _unsupported_data_type(data, AnnData, MuData)
+    if _is_atlas(data):
+        return _AtlasContainer(data)
+    raise _unsupported_data_type(data, AnnData, MuData, "Atlas")

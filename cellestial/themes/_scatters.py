@@ -3,7 +3,6 @@ __lazy_modules__ = ["ggrust"]
 from ggrust import (
     element_blank,
     element_text,
-    scale_color_brewer,
     theme,
     theme_classic,
 )
@@ -40,7 +39,7 @@ _THEME_SCATTER = theme(
     # customize legend text
     legend_text=element_text(color="#1f1f1f", size=11, face="plain"),
     # customize legend columns
-) + scale_color_brewer(palette="Set2")
+)
 
 _THEME_SCATTER_BASE = theme(
     # customize all text

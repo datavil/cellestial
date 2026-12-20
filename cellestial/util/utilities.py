@@ -9,6 +9,7 @@ __lazy_modules__ = [
 ]
 
 import inspect
+import math
 import re
 import sys
 import warnings
@@ -17,7 +18,7 @@ from difflib import get_close_matches
 from math import ceil, floor, isfinite, log10
 from numbers import Real
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypeGuard, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, cast, overload
 
 import polars as pl
 from anndata import AnnData
@@ -27,8 +28,12 @@ from ggrust import (
     layer_tooltips,
     scale_color_continuous,
     scale_color_gradient2,
+    scale_color_gradientn,
+    scale_color_manual,
     scale_fill_continuous,
     scale_fill_gradient2,
+    scale_fill_gradientn,
+    scale_fill_manual,
 )
 from ggrust.plot.core import FeatureSpec
 from mudata import MuData
@@ -44,14 +49,16 @@ from cellestial.util.errors import (
 )
 
 if TYPE_CHECKING:
+    from cytoplex import Atlas
     from spatialdata import SpatialData
+    from typing_extensions import TypeIs
 
     from cellestial.frames._container import _Container
 
 _PACKAGE_ROOT = str(Path(__file__).parents[1])
 
 
-def _container(data: AnnData | MuData) -> _Container:
+def _container(data: AnnData | MuData | Atlas) -> _Container:
     """
     Return the backend-agnostic container view for `data`.
 
@@ -81,20 +88,34 @@ def _is_spatialdata(data: object) -> TypeGuard[SpatialData]:
     return module is not None and isinstance(data, module.SpatialData)
 
 
+def _is_atlas(data: object) -> TypeIs[Atlas]:
+    """
+    Return whether `data` is a cytoplex Atlas.
+
+    Notes
+    -----
+    cytoplex is optional. An Atlas cannot exist unless its module is already
+    imported, so the check reads `sys.modules` instead of importing it.
+    cytoplex before 0.2 does not export the class and is not supported.
+    """
+    atlas = getattr(sys.modules.get("cytoplex"), "Atlas", None)
+    return atlas is not None and isinstance(data, atlas)
+
+
 @overload
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: str
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: str
 ) -> tuple[AnnData, str]: ...
 
 
 @overload
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: None = None
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: None = None
 ) -> tuple[AnnData, None]: ...
 
 
 def _modality_source(
-    data: AnnData | MuData, modality: str | None, group_by: str | None = None
+    data: AnnData | MuData | Atlas, modality: str | None, group_by: str | None = None
 ) -> tuple[AnnData, str | None]:
     """
     Return the data object holding stored results, and `group_by` as it names it.
@@ -112,7 +133,64 @@ def _modality_source(
     return holder, container.modality_column(modality, group_by)
 
 
-def _container_column(data: AnnData | MuData, modality: str | None, group_by: str) -> str:
+def _ranking_source(
+    data: AnnData | MuData | Atlas,
+    modality: str | None,
+    group_by: str | None,
+    *,
+    ranking_key: str,
+) -> tuple[AnnData, str | None]:
+    """
+    Return the data object holding a ranking, and `group_by` as it names it.
+
+    Notes
+    -----
+    An Atlas stores no ranking, so the genes are ranked by `group_by` here.
+    """
+    if _is_atlas(data):
+        from cellestial.frames._container import _AtlasContainer
+
+        return _AtlasContainer(data).ranking(
+            group_by, modality=modality, ranking_key=ranking_key
+        ), group_by
+    return _modality_source(data, modality, group_by)
+
+
+def _dendrogram_source(
+    data: AnnData | MuData | Atlas,
+    modality: str | None,
+    group_by: str,
+    *,
+    use_key: str | None,
+) -> tuple[AnnData, str]:
+    """
+    Return the data object a dendrogram is read or computed from, and `group_by` as it names it.
+
+    Notes
+    -----
+    An Atlas stores no dendrogram, so it is computed from its PCA embedding here.
+    """
+    if _is_atlas(data):
+        from cellestial.frames._container import _AtlasContainer
+
+        return _AtlasContainer(data).dendrogram(
+            group_by, modality=modality, use_key=use_key
+        ), group_by
+    return _modality_source(data, modality, group_by)
+
+
+def _check_ranked_column(group_by: str | None, ranked_by: object, *, ranking_key: str) -> None:
+    """Raise when a given `group_by` is not the column a stored ranking was computed for."""
+    if group_by is not None and group_by != ranked_by:
+        msg = (
+            f"`group_by={group_by!r}` does not match the value used when "
+            f"the ranking `{ranking_key}` was computed ({ranked_by!r}). "
+            "Omit `group_by` to inherit it, or recompute the ranking for the desired column."
+        )
+        raise InvalidArgumentError(msg)
+
+
+def _container_column(data: AnnData | MuData | Atlas, modality: str | None, group_by: str) -> str:
     """
     Return the container's name for a group column that came from a modality.
 
@@ -347,7 +425,7 @@ def _validate_tooltips(
         raise KeyNotFoundError(msg)
 
 
-def _qualified_alternatives(data: AnnData | MuData | None, key: str) -> list[str]:
+def _qualified_alternatives(data: AnnData | MuData | Atlas | None, key: str) -> list[str]:
     """
     Return metadata columns that differ from `key` only by a modality prefix.
 
@@ -369,7 +447,7 @@ def _qualified_alternatives(data: AnnData | MuData | None, key: str) -> list[str
 def _validate_aesthetic_columns(
     frame: pl.DataFrame,
     *,
-    data: AnnData | MuData | None = None,
+    data: AnnData | MuData | Atlas | None = None,
     **aesthetics: str | None,
 ) -> None:
     """Raise KeyNotFoundError if an aesthetic argument does not name a column in `frame`."""
@@ -392,7 +470,7 @@ def _validate_aesthetic_columns(
 def _resolve_tooltips(
     tooltips: Literal["none"] | Sequence[str] | FeatureSpec | None,
     *,
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     variable_keys: list[str],
     defaults: Sequence[str],
     metadata_columns: list[str] | None = None,
@@ -515,6 +593,139 @@ def _resolve_midpoint(
     return mid_value
 
 
+def _automatic_point_size(count: int) -> float:
+    """
+    Return a point size that keeps an embedding of `count` cells readable.
+
+    Notes
+    -----
+    Up to 17,000 cells the points are treated as balls that share one total
+    volume, so the size follows the cube root of the number of cells. Beyond that
+    such points would merge into solid shapes, so the size falls faster and
+    reaches 0.1 at a million cells. The limits keep a few cells from hiding each
+    other and many millions from fading away.
+    """
+    reference_count, reference_size = 17_000, 1.3
+    exponent = 1 / 3
+    if count > reference_count:
+        exponent = math.log(reference_size / 0.1) / math.log(1_000_000 / reference_count)
+    size = reference_size * (reference_count / max(count, 1)) ** exponent
+    return min(max(size, 0.1), 4.0)
+
+
+# The blues of ggrust's dusk palette, light to dark.
+_DUSK_BLUES = ["#b3d4ff", "#70adfb", "#2885ef", "#0161bd", "#004387", "#012854"]
+
+
+# The default colors of categories: the orange and blue of dusk, brightened so that
+# tiny points stay vivid. The first eight also stay apart for color-blind readers,
+# so keep the order.
+_BRIGHT_DUSK = [
+    "#f5781e",
+    "#2f86e8",
+    "#c61c71",
+    "#42ec97",
+    "#ff97ff",
+    "#ffbd00",
+    "#00b3a1",
+    "#a168b3",
+    "#ec4c68",
+    "#5e55e3",
+    "#71d0c6",
+    "#ff7b8e",
+    "#a139bd",
+    "#b34c42",
+    "#ff68c6",
+    "#4ca1bd",
+    "#55c6ff",
+    "#d08e5e",
+    "#1c7b97",
+    "#d04297",
+    "#f6bd71",
+    "#4c9771",
+    "#ffa109",
+    "#bd71ff",
+    "#aac655",
+    "#7b84d9",
+    "#84aaec",
+    "#f6a1aa",
+    "#718e00",
+    "#bd8409",
+]
+
+
+def _blend_colors(colors: Sequence[str], target: str, weight: float) -> list[str]:
+    """Return the hex colors moved towards the hex color `target`."""
+    target_channels = bytes.fromhex(target[1:])
+    return [
+        "#"
+        + "".join(
+            f"{round(channel * (1 - weight) + target_channel * weight):02x}"
+            for channel, target_channel in zip(
+                bytes.fromhex(color[1:]), target_channels, strict=True
+            )
+        )
+        for color in colors
+    ]
+
+
+# Bright dusk, then the same colors darker, then lighter. Adding categories never
+# changes the colors of the earlier ones.
+_CATEGORY_COLORS = [
+    *_BRIGHT_DUSK,
+    *_blend_colors(_BRIGHT_DUSK, "#000000", 0.4),
+    *_blend_colors(_BRIGHT_DUSK, "#ffffff", 0.5),
+]
+
+
+def _categorical_scale(
+    series: pl.Series, aesthetic: Literal["color", "fill"], **scale_kwargs: Any
+) -> FeatureSpec:
+    """
+    Return the default scale of a categorical column.
+
+    Notes
+    -----
+    The color of a category depends only on its position among all categories of the
+    column, neither on how many there are nor on which ones are plotted. Above 90
+    categories the colors start over, and a warning names the column when two plotted
+    categories share one. `scale_kwargs` go to the scale, e.g. its `name`.
+    """
+    present = series.drop_nulls().unique()
+    positions = (
+        # the dtype keeps the categories that were filtered out
+        present.to_physical().sort().to_list()
+        if isinstance(series.dtype, pl.Enum)
+        else range(len(present))
+    )
+    values = [_CATEGORY_COLORS[position % len(_CATEGORY_COLORS)] for position in positions]
+    if len(set(values)) < len(values):
+        message = (
+            f"`{series.name}` has more categories ({len(values)} plotted) than the default "
+            f"palette has colors ({len(_CATEGORY_COLORS)}), so some share a color. Plot fewer "
+            f"categories, or add a scale of your own, e.g. `scale_{aesthetic}_hue()`."
+        )
+        warnings.warn(message, CellestialWarning, stacklevel=3)
+    if aesthetic == "color":
+        return scale_color_manual(values=values, **scale_kwargs)
+    return scale_fill_manual(values=values, **scale_kwargs)
+
+
+def _mapped_categorical_scales(frame: Any, mapping: FeatureSpec) -> list[FeatureSpec]:
+    """Return the default scale of every `color` and `fill` mapped to categories."""
+    scales: list[FeatureSpec] = []
+    if not isinstance(frame, pl.DataFrame):
+        return scales
+    mapped = mapping.as_dict()
+    for aesthetic in ("color", "fill"):
+        column = mapped.get(aesthetic)
+        if not isinstance(column, str) or column not in frame.columns:
+            continue
+        if frame[column].dtype in (pl.Categorical, pl.Enum, pl.String, pl.Boolean):
+            scales.append(_categorical_scale(frame[column], aesthetic))
+    return scales
+
+
 def _color_gradient(
     series,
     color_low=None,
@@ -533,8 +744,10 @@ def _color_gradient(
         The color to use for the low end of the color gradient.
     color_mid : str
        The color to use for the mid part of the color gradient.
-    color_high : str
-        The color to use for the high end of the color gradient.
+    color_high : str | None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the dusk blues, or ends at the darkest when
+        `color_mid` is given.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -549,6 +762,10 @@ def _color_gradient(
     FeatureSpec
         FeatureSpec object with the gradient color feature.
     """
+    if color_high is None:
+        if color_mid is None:
+            return scale_color_gradientn(colors=[color_low or "#ececec", *_DUSK_BLUES])
+        color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_color_continuous(low=color_low, high=color_high)
     else:
@@ -580,8 +797,10 @@ def _fill_gradient(
         The color to use for the low end of the color gradient.
     color_mid : str
        The color to use for the mid part of the color gradient.
-    color_high : str
-        The color to use for the high end of the color gradient.
+    color_high : str | None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the dusk blues, or ends at the darkest when
+        `color_mid` is given.
     midpoint : {'mean', 'median', 'mid'} | float, default='median'
         The midpoint (in data value) of the color gradient.
         Can be 'mean', 'median' and 'mid' or a number (float or int).
@@ -596,6 +815,10 @@ def _fill_gradient(
     FeatureSpec
         FeatureSpec object with the gradient color feature.
     """
+    if color_high is None:
+        if color_mid is None:
+            return scale_fill_gradientn(colors=[color_low or "#ececec", *_DUSK_BLUES])
+        color_high = _DUSK_BLUES[-1]
     if color_mid is None:
         return scale_fill_continuous(low=color_low, high=color_high)
     else:
@@ -654,7 +877,7 @@ def _reject_sequence_key(key: object, *, singular: str, plural: str) -> None:
         raise InvalidArgumentTypeError(msg)
 
 
-def _require_feature_key(data: AnnData | MuData, key: str | None) -> None:
+def _require_feature_key(data: AnnData | MuData | Atlas, key: str | None) -> None:
     """Validate that a provided color key resolves to a known column or variable."""
     if key is None:
         return
@@ -669,7 +892,7 @@ def _require_feature_key(data: AnnData | MuData, key: str | None) -> None:
 
 
 def _require_add_keys(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     add_keys: Sequence[str] | None,
     frame_columns: Sequence[str] = (),
 ) -> None:
@@ -678,7 +901,7 @@ def _require_add_keys(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     add_keys : Sequence[str] | None
         The extra names to materialise into the frame.
@@ -713,14 +936,14 @@ def _require_add_keys(
     raise KeyNotFoundError(msg)
 
 
-def _is_variable_key(data: AnnData | MuData, key: str | None) -> bool:
+def _is_variable_key(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     if key is None:
         return False
 
     return _container(data).owns_variable(key)
 
 
-def _are_variables(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_variables(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     if keys is None:
         return False
 
@@ -728,14 +951,14 @@ def _are_variables(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
     return all(container.owns_variable(key) for key in keys)
 
 
-def _is_observation_key(data: AnnData | MuData, key: str | None) -> bool:
+def _is_observation_key(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     if key is None:
         return False
 
     return key in _container(data).observation_columns()
 
 
-def _are_observations(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_observations(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     if keys is None:
         return False
 
@@ -744,7 +967,7 @@ def _are_observations(data: AnnData | MuData, keys: Sequence[str] | None) -> boo
 
 
 def _select_variable_keys(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: Sequence[str] | None,
 ) -> list[str]:
     """
@@ -763,7 +986,7 @@ def _select_variable_keys(
 
 
 def _collect_aes_columns(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     *,
     keys: Sequence[str | None],
     mapping: FeatureSpec | None,
@@ -776,7 +999,7 @@ def _collect_aes_columns(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : Sequence[str | None]
         Explicit string references (e.g., the color key, x/y keys).
@@ -821,7 +1044,7 @@ def _collect_aes_columns(
             variable_keys.append(candidate)
 
 
-def _is_observation_feature(data: AnnData | MuData, key: str | None) -> bool:
+def _is_observation_feature(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     """Check whether the key is in observations axis (axis=0)."""
     if key is None:
         return False
@@ -830,7 +1053,7 @@ def _is_observation_feature(data: AnnData | MuData, key: str | None) -> bool:
     return key in container.observation_columns() or container.owns_variable(key)
 
 
-def _are_observation_features(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_observation_features(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     """Check whether all the keys are in observations axis (axis=0)."""
     if keys is None:
         return False
@@ -840,7 +1063,7 @@ def _are_observation_features(data: AnnData | MuData, keys: Sequence[str] | None
     return all((key in columns or container.owns_variable(key)) for key in keys)
 
 
-def _is_variable_feature(data: AnnData | MuData, key: str | None) -> bool:
+def _is_variable_feature(data: AnnData | MuData | Atlas, key: str | None) -> bool:
     """Check whether the key is in variable axis (axis=1)."""
     if key is None:
         return False
@@ -848,7 +1071,7 @@ def _is_variable_feature(data: AnnData | MuData, key: str | None) -> bool:
     return key in _container(data).variable_columns()
 
 
-def _are_variable_features(data: AnnData | MuData, keys: Sequence[str] | None) -> bool:
+def _are_variable_features(data: AnnData | MuData | Atlas, keys: Sequence[str] | None) -> bool:
     """Check whether all the keys are in variable axis (axis=1)."""
     if keys is None:
         return False
@@ -904,7 +1127,7 @@ def _reject_removed_variable_keys(geom_kwargs: dict[str, object], function: str)
 
 
 def _resolve_embedding_key(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     dimensions: str,
     embedding_key: str | None,
     xy: Sequence[int],
@@ -914,7 +1137,7 @@ def _resolve_embedding_key(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         Single-cell data object providing the embedding store.
     dimensions : str
         Embedding family, e.g. `"umap"`, `"pca"`, `"tsne"`.
@@ -955,9 +1178,8 @@ def _resolve_embedding_key(
     if embedding_key is not None:
         return embedding_key.upper()
 
-    embeddings = _container(data).observation_embeddings()
-    candidates = list(embeddings.keys())
-    shapes = {key: embeddings[key].shape[1] for key in candidates}
+    shapes = _container(data).observation_embedding_widths()
+    candidates = list(shapes)
 
     target = f"X_{dimensions.upper()}"
     needed = max(xy)
@@ -993,7 +1215,7 @@ def _resolve_embedding_key(
 
 
 def _determine_axis(
-    data: AnnData | MuData,
+    data: AnnData | MuData | Atlas,
     keys: str | Sequence[str],
     companions: Sequence[str | None] = (),
 ) -> Literal[0, 1]:
@@ -1002,7 +1224,7 @@ def _determine_axis(
 
     Parameters
     ----------
-    data : AnnData | MuData
+    data : AnnData | MuData | Atlas
         The single-cell data object.
     keys : str | Sequence[str]
         The keys the axis is being determined for.

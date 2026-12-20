@@ -56,7 +56,7 @@ def spatials(
     polygon: bool = False,
     crop: Sequence[int] | None = None,
     mapping: FeatureSpec | None = None,
-    size: float | None = 1.5,
+    size: float | None = None,
     alpha: float = 1.0,
     geom_color: str | None = None,
     geom_fill: str | None = None,
@@ -69,7 +69,7 @@ def spatials(
     observation_id_column: str = "Barcode",
     color_low: str = "#f6f6f6",
     color_mid: str | None = None,
-    color_high: str = "#377eb8",
+    color_high: str | None = None,
     midpoint: Literal["mean", "median", "mid"] | float = "mid",
     # multi plot args
     share_labels: bool = False,
@@ -151,8 +151,10 @@ def spatials(
         Crop the plot to a region given as `(left, right, top, bottom)`.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`.
-    size : float | None, default=1.5
-        Spot size.
+    size : float | None, default=None
+        Spot size. `None` makes spots 0.9 times as wide as the typical distance
+        between neighbors, so they nearly touch and follow the size and `crop` of
+        the plot. For polygons it is the outline width, 1.5 with `None`.
     alpha : float, default=1.0
         Alpha (transparency) of the spots.
     groups : str | Sequence[str] | None, default=None
@@ -178,8 +180,9 @@ def spatials(
     color_mid : str | None, default=None
         Color for mid values in the continuous gradient. When None, the scale
         falls back to a 2-color gradient between color_low and color_high.
-    color_high : str, default='#377eb8'
-        Color for high values in the continuous gradient.
+    color_high : str | None, default=None
+        The color to use for the high end of the color gradient. `None` continues
+        from `color_low` through the blues of the dusk palette, light to dark.
     midpoint : {'mean', 'median', 'mid'} | float, default='mid'
         Midpoint for the continuous color gradient.
     share_labels : bool, default=False
