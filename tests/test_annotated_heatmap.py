@@ -710,3 +710,24 @@ def test_annotated_heatmap_group_titles_at_the_block_centers(
 def test_annotated_heatmap_group_titles_require_group_by(adata, markers):
     with pytest.raises(InvalidArgumentError, match="`group_by` is required when `group_titles"):
         cl.annotated_heatmap(adata, keys=markers[:2], group_titles=True)
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_group_labels_without_tracks_show_no_band_axis(
+    adata, markers, transpose
+):
+    keys = markers[:4]
+    plot = cl.annotated_heatmap(
+        _module_data(adata, keys),
+        keys=keys,
+        variable_group_by="module",
+        group_labels={"a": "Adhesion"},
+        transpose=transpose,
+        legend=False,
+        max_rows=20,
+    )
+    band = "y" if transpose else "x"
+    (scale,) = [scale for scale in plot.as_dict()["scales"] if scale.get("ggside") == band]
+    assert scale["breaks"] == []
+    labels = re.findall(r"<text[^>]*>([^<]*)</text>", plot.to_svg())
+    assert sorted(labels) == sorted([*keys, "Adhesion"])

@@ -37,9 +37,11 @@ from ggrust import (
     scale_fill_manual,
     scale_x_continuous,
     scale_x_dendro,
+    scale_xsidey_continuous,
     scale_xsidey_discrete,
     scale_y_continuous,
     scale_y_dendro,
+    scale_ysidex_continuous,
     scale_ysidex_discrete,
     theme,
 )
@@ -1124,6 +1126,12 @@ def annotated_heatmap(
             kwargs=group_labels_kwargs or {},
         )
         variable_thickness += _BRACKET_WIDTH + group_labels_width
+        if not column_annotations:
+            # Without tracks to name, the band's axis would show the bracket's units.
+            band_axis = (
+                scale_xsidey_continuous if variable_band == "x" else scale_ysidex_continuous
+            )
+            variable_layers.append(band_axis(breaks=[]))
 
     # KEY LABELS: the chosen keys' axis labels, spread evenly with leader lines
     # (`guide_axis_mark`), on the side opposite the variable tracks.

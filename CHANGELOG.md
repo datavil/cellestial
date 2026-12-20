@@ -38,6 +38,8 @@ change. Versions absent from the list were never released.
   the tracks, without a gap.
 - An annotation track of text with only missing values is drawn in gray. It raised
   an error that did not name the track.
+- `annotated_heatmap(group_labels=...)` without `column_annotations` no longer
+  shows a stray numbered axis beside the labels.
 
 ## [1.1.0] - 2026-12-20
 
