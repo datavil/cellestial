@@ -388,3 +388,18 @@ def test_histogram_validation_paths(adata):
         cl.histograms(adata, [])
     with pytest.raises(KeyNotFoundError):
         cl.histograms(adata, ["CD14", 1])
+
+
+@pytest.mark.parametrize("plot_name", ["violin", "boxplot", "umap", "annotated_heatmap"])
+def test_legend_titles_are_plain(adata, markers, group_key, plot_name):
+    plots = {
+        "violin": lambda: cl.violin(adata, markers[0], group_by=group_key, fill=group_key),
+        "boxplot": lambda: cl.boxplot(adata, markers[0], group_by=group_key, fill=group_key),
+        "umap": lambda: cl.umap(adata, group_key),
+        "annotated_heatmap": lambda: cl.annotated_heatmap(
+            adata, markers[:2], row_annotations=group_key
+        ),
+    }
+    svg = plots[plot_name]().to_svg()
+    assert f">{group_key}<" in svg
+    assert "bold" not in svg

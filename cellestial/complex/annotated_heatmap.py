@@ -102,9 +102,6 @@ _TRACK_REACHES = 100
 
 # Legend sizing. Each title sits above its keys, left-aligned: beside them it touches
 # the color bar and takes the width the legends need to share a row.
-# `title` carries the bold: a legend title's `face` comes from the parent `title` element,
-# so setting `face` on `legend_title` alone has no effect.
-# Axis titles are blanked here, so this only bolds the (legend) titles.
 _LEGEND_THEME = theme(
     legend_key_size=10,
     legend_text=element_text(size=9),
@@ -113,7 +110,6 @@ _LEGEND_THEME = theme(
     legend_spacing_x=20,
     legend_spacing_y=4,
     legend_key_spacing_x=5,
-    title=element_text(face="bold"),
 )
 
 

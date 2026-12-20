@@ -14,6 +14,9 @@ change. Versions absent from the list were never released.
 - The legend titles of `annotated_heatmap` sit above their keys, left-aligned,
   instead of beside them, where they touched the color bars. The legends and
   their keys are also spaced more evenly.
+- Legend titles are plain in every plot. Those of `annotated_heatmap` and the
+  distribution plots were bold. To get them back, add
+  `theme(legend_title=element_text(face="bold"))`.
 
 ### Fixed
 
