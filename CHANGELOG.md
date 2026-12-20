@@ -40,6 +40,12 @@ change. Versions absent from the list were never released.
   an error that did not name the track.
 - `annotated_heatmap(group_labels=...)` without `column_annotations` no longer
   shows a stray numbered axis beside the labels.
+- `markers=True` in `heatmap`, `dotplot` and `stacked_violin` skips ranked genes
+  the data does not hold, with a warning, and plots the top `n_genes` of the rest.
+  It raised an error when the ranking was computed on more genes than the data
+  keeps.
+- The `markers` plot title no longer asks for the Georgia font, which ggrust does
+  not have, so it no longer warns.
 
 ## [1.1.0] - 2026-12-20
 

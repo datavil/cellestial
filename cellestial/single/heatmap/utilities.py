@@ -679,19 +679,43 @@ def _extract_rank_genes_groups(
             )
             raise InvalidArgumentError(msg)
 
+        # A ranking of more genes than the data holds (e.g. computed before the
+        # genes were subset) names genes that cannot be plotted; skip those and
+        # take the top `n_genes` among the rest. A holder of a ranking alone (as
+        # for an Atlas, which ranks its own genes) has no genes to check against.
+        variable_names = set(data.var_names) if data.n_vars else None
+        missing: list[str] = []
         keys: dict[str, list[str]] = {}
         seen: dict[str, str] = {}
         dropped: list[tuple[str, str, str]] = []
         for group in selected:
+            present: list[str] = []
+            for gene in names[group]:
+                if len(present) == n_genes:
+                    break
+                if variable_names is None or str(gene) in variable_names:
+                    present.append(str(gene))
+                else:
+                    missing.append(str(gene))
             group_keys: list[str] = []
-            for gene in names[group][:n_genes]:
-                gene_name = str(gene)
+            for gene_name in present:
                 if gene_name in seen:
                     dropped.append((gene_name, seen[gene_name], group))
                     continue
                 seen[gene_name] = group
                 group_keys.append(gene_name)
             keys[group] = group_keys
+
+        if missing:
+            unique_missing = list(dict.fromkeys(missing))
+            examples = ", ".join(repr(gene) for gene in unique_missing[:3])
+            suffix = f" and {len(unique_missing) - 3} more" if len(unique_missing) > 3 else ""
+            _warn(
+                f"Skipped ranked genes that the data does not hold ({examples}{suffix}); "
+                f"the ranking `{ranking_key}` was likely computed on more genes than the "
+                "data keeps. Recompute it on the genes of the data to plot the top "
+                "`n_genes` of the full ranking."
+            )
 
         if dropped:
             examples = ", ".join(
