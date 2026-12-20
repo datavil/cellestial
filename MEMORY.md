@@ -794,10 +794,10 @@ composite) layout notes:
   `_blank_strip_theme`) carry `legend_position="bottom"` + `_LEGEND_THEME`
   (key_size=10, text size 9, title size 10); the grid carries only
   `theme(legend_position="bottom", legend_box="horizontal", legend_direction="horizontal")`.
-  Other facts: collected legends arrange as ONE row (`legend_box="horizontal"`) or ONE
-  column (`"vertical"`) only, no N-per-row / ncol / wrapping (verified; manual
-  carrier-plot hack looks bad). No legend-title-position param either, but
-  `legend_direction="vertical"` puts each title above its keys.
+  Since the port to a single ggrust plot (checked on 1.3.0): legends that do not fit one
+  row wrap into more rows by themselves, and `legend_title_position="top"` puts titles
+  above the keys. `_LEGEND_THEME` uses it (2026-12-20), because titles beside the keys
+  have no gap and touch the color bars.
 - Each annotation track gets a distinct ColorBrewer palette cycled from
   `_BREWER_PALETTES` via `scale_fill_brewer` (categorical tracks only; numeric keep
   the gray gradient). Palette order is qualitative-first (Spectral, Accent, Dark2,

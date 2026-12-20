@@ -539,3 +539,13 @@ def test_annotated_heatmap_first_track_without_groups(adata, markers, cluster_ke
     remaining = iter(umap_scale["values"])
     assert len(scale["values"]) > 10
     assert all(color in remaining for color in scale["values"])
+
+
+def test_annotated_heatmap_legend_titles_sit_above_their_keys(adata, markers, group_key):
+    theme = cl.annotated_heatmap(
+        adata, keys=markers[:2], group_by=group_key, row_annotations=group_key, max_rows=20
+    ).as_dict()["theme"]
+
+    # beside the keys, a title touches the color bar
+    assert theme["legend_title_position"] == "top"
+    assert theme["legend_title"]["hjust"] == 0

@@ -7,6 +7,14 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Changed
+
+- The legend titles of `annotated_heatmap` sit above their keys, left-aligned,
+  instead of beside them, where they touched the color bars. The legends and
+  their keys are also spaced more evenly.
+
 ## [1.1.0] - 2026-12-20
 
 Plots of cytoplex `Atlas` data, new default colors across the library, points
