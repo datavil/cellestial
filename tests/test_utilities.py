@@ -5,6 +5,7 @@ import warnings
 import numpy as np
 import polars as pl
 import pytest
+from ggrust import scale_color_manual
 from ggrust.plot.core import FeatureSpec
 
 import cellestial as cl
@@ -16,6 +17,7 @@ from cellestial.util.errors import (
 from cellestial.util.operations import retrieve
 from cellestial.util.utilities import (
     _BRIGHT_DUSK,
+    _CATEGORY_COLORS,
     _are_observation_features,
     _are_observations,
     _are_variable_features,
@@ -145,18 +147,59 @@ def test_embedding_plots_use_the_automatic_size_unless_given(adata):
 
 
 @pytest.mark.parametrize("aesthetic", ["color", "fill"])
-def test_categorical_scale_falls_back_above_the_palette(aesthetic):
-    """Only categories that occur count; nulls and unused ones do not."""
-    names = [str(index) for index in range(40)]
+@pytest.mark.parametrize("dtype", [pl.String, pl.Enum])
+def test_categorical_scale_never_changes_the_earlier_colors(aesthetic, dtype):
+    """Adding categories leaves the colors of the others alone; nulls do not count."""
+    names = [f"{index:02d}" for index in range(90)]
 
-    def scale(count: int) -> dict:
-        series = pl.Series([*names[:count], None], dtype=pl.Enum(names))
-        return _categorical_scale(series, aesthetic).as_dict()
+    def values(count: int) -> list[str]:
+        series = pl.Series(
+            [*names[:count], None], dtype=dtype(names) if dtype is pl.Enum else dtype
+        )
+        scale = _categorical_scale(series, aesthetic).as_dict()
+        assert scale["aesthetic"] == aesthetic
+        return scale["values"]
 
-    assert len(set(_BRIGHT_DUSK)) == 30
-    assert scale(30) == {"aesthetic": aesthetic, "values": _BRIGHT_DUSK}
-    assert scale(31)["scale_mapper_kind"] == "color_hue"
-    assert scale(31)["aesthetic"] == aesthetic
+    assert len(set(_CATEGORY_COLORS)) == 90
+    assert _CATEGORY_COLORS[:30] == _BRIGHT_DUSK
+    for count in (0, 4, 30, 31, 90):
+        assert values(count) == _CATEGORY_COLORS[:count]
+
+
+def test_categorical_scale_keeps_colors_when_categories_are_filtered_out():
+    names = [str(index) for index in range(17)]
+    series = pl.Series(["12", "5", "12"], dtype=pl.Enum(names))
+    values = _categorical_scale(series, "color").as_dict()["values"]
+    assert values == [_CATEGORY_COLORS[5], _CATEGORY_COLORS[12]]
+
+
+def test_categorical_scale_warns_when_categories_share_a_color():
+    names = [str(index) for index in range(100)]
+    with pytest.warns(CellestialWarning, match=r"`barcode` has more categories.*scale_color_hue"):
+        scale = _categorical_scale(pl.Series("barcode", names), "color")
+    assert scale.as_dict()["values"] == _CATEGORY_COLORS + _CATEGORY_COLORS[:10]
+    # positions 5 and 95 share a color even though only two are plotted
+    with pytest.warns(CellestialWarning, match="2 plotted"):
+        _categorical_scale(pl.Series(["5", "95"], dtype=pl.Enum(names)), "color")
+
+
+def _rendered_colors(plot) -> set[str]:
+    """Return the palette colors found in the drawn plot."""
+    svg = plot.to_svg().lower()
+    return {color for color in _CATEGORY_COLORS if color in svg}
+
+
+def test_plots_of_a_few_groups_keep_the_colors_of_the_full_plot(adata):
+    key, groups = "leiden_res_0.50", ["5", "12"]
+    expected = {_CATEGORY_COLORS[5], _CATEGORY_COLORS[12]}
+    assert _rendered_colors(cl.umap(adata, key)) == set(_CATEGORY_COLORS[:17])
+    assert _rendered_colors(cl.umap(adata, key, groups=groups)) == expected
+    assert _rendered_colors(cl.umap(adata, key) + cl.highlight(groups)) == expected
+
+
+def test_highlight_keeps_a_scale_of_the_user(adata):
+    plot = cl.umap(adata, "cell_type_lvl1") + scale_color_manual(values=["#010203"] * 4)
+    assert not _rendered_colors(plot + cl.highlight("Monocytes"))
 
 
 def test_umap_draws_more_categories_than_the_palette(adata):

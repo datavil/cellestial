@@ -29,12 +29,10 @@ from ggrust import (
     scale_color_continuous,
     scale_color_gradient2,
     scale_color_gradientn,
-    scale_color_hue,
     scale_color_manual,
     scale_fill_continuous,
     scale_fill_gradient2,
     scale_fill_gradientn,
-    scale_fill_hue,
     scale_fill_manual,
 )
 from ggrust.plot.core import FeatureSpec
@@ -656,6 +654,30 @@ _BRIGHT_DUSK = [
 ]
 
 
+def _blend_colors(colors: Sequence[str], target: str, weight: float) -> list[str]:
+    """Return the hex colors moved towards the hex color `target`."""
+    target_channels = bytes.fromhex(target[1:])
+    return [
+        "#"
+        + "".join(
+            f"{round(channel * (1 - weight) + target_channel * weight):02x}"
+            for channel, target_channel in zip(
+                bytes.fromhex(color[1:]), target_channels, strict=True
+            )
+        )
+        for color in colors
+    ]
+
+
+# Bright dusk, then the same colors darker, then lighter. Adding categories never
+# changes the colors of the earlier ones.
+_CATEGORY_COLORS = [
+    *_BRIGHT_DUSK,
+    *_blend_colors(_BRIGHT_DUSK, "#000000", 0.4),
+    *_blend_colors(_BRIGHT_DUSK, "#ffffff", 0.5),
+]
+
+
 def _categorical_scale(
     series: pl.Series, aesthetic: Literal["color", "fill"], **scale_kwargs: Any
 ) -> FeatureSpec:
@@ -664,18 +686,29 @@ def _categorical_scale(
 
     Notes
     -----
-    The palette has 30 colors, so a column with more categories falls back to
-    evenly spaced hues. `scale_kwargs` go to the scale, e.g. its `name`.
+    The color of a category depends only on its position among all categories of the
+    column, neither on how many there are nor on which ones are plotted. Above 90
+    categories the colors start over, and a warning names the column when two plotted
+    categories share one. `scale_kwargs` go to the scale, e.g. its `name`.
     """
-    if series.drop_nulls().n_unique() > len(_BRIGHT_DUSK):
-        return (
-            scale_color_hue(**scale_kwargs)
-            if aesthetic == "color"
-            else scale_fill_hue(**scale_kwargs)
+    present = series.drop_nulls().unique()
+    positions = (
+        # the dtype keeps the categories that were filtered out
+        present.to_physical().sort().to_list()
+        if isinstance(series.dtype, pl.Enum)
+        else range(len(present))
+    )
+    values = [_CATEGORY_COLORS[position % len(_CATEGORY_COLORS)] for position in positions]
+    if len(set(values)) < len(values):
+        message = (
+            f"`{series.name}` has more categories ({len(values)} plotted) than the default "
+            f"palette has colors ({len(_CATEGORY_COLORS)}), so some share a color. Plot fewer "
+            f"categories, or add a scale of your own, e.g. `scale_{aesthetic}_hue()`."
         )
+        warnings.warn(message, CellestialWarning, stacklevel=3)
     if aesthetic == "color":
-        return scale_color_manual(values=_BRIGHT_DUSK, **scale_kwargs)
-    return scale_fill_manual(values=_BRIGHT_DUSK, **scale_kwargs)
+        return scale_color_manual(values=values, **scale_kwargs)
+    return scale_fill_manual(values=values, **scale_kwargs)
 
 
 def _mapped_categorical_scales(frame: Any, mapping: FeatureSpec) -> list[FeatureSpec]:

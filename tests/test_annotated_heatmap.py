@@ -6,7 +6,6 @@ from ggrust.plot.core import PlotSpec
 import cellestial as cl
 from cellestial.complex.annotated_heatmap import _bin_observations
 from cellestial.errors import InvalidArgumentError, UnsupportedDataTypeError
-from cellestial.util.utilities import _BRIGHT_DUSK
 
 
 def test_annotated_heatmap_default(adata, markers, group_key):
@@ -525,7 +524,8 @@ def test_annotated_heatmap_group_track_shares_the_colors_of_the_embedding(
         column_annotations="highly_variable",
     ).as_dict()
     scales = {scale.get("name"): scale for scale in spec["scales"]}
-    assert scales[group_key]["values"] == _BRIGHT_DUSK
+    (umap_scale,) = cl.umap(adata, group_key).as_dict()["scales"]
+    assert scales[group_key]["values"] == umap_scale["values"]
     assert scales[cluster_key]["palette"] == "Set2"
     assert scales["highly_variable"]["palette"] == "Set3"
 
@@ -534,4 +534,8 @@ def test_annotated_heatmap_first_track_without_groups(adata, markers, cluster_ke
     """Without the groups among the tracks, the first one gets the embedding colors."""
     spec = cl.annotated_heatmap(adata, keys=markers, row_annotations=cluster_key).as_dict()
     (scale,) = (scale for scale in spec["scales"] if scale.get("name") == cluster_key)
-    assert scale["values"] == _BRIGHT_DUSK
+    (umap_scale,) = cl.umap(adata, cluster_key).as_dict()["scales"]
+    # clusters too small for a row of their own drop out, the others keep their color
+    remaining = iter(umap_scale["values"])
+    assert len(scale["values"]) > 10
+    assert all(color in remaining for color in scale["values"])

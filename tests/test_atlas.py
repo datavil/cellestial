@@ -125,6 +125,29 @@ def test_small_frame_matches_source(small, small_source):
     ]
 
 
+def test_variables_frame_with_gene_embeddings(small):
+    """A PCA keeps its gene loadings, which become columns of the variables frame."""
+    atlas = small.pca(n_components=2, seed=0)
+    (name,) = _container(atlas).variable_embeddings()
+    frame = cl.build_frame(atlas, axis=1, include_dimensions=True)
+    loadings = _container(atlas).variable_embeddings()[name]
+    assert loadings.shape == (5, 2)
+    np.testing.assert_allclose(
+        frame.select(f"{name.upper()}1", f"{name.upper()}2").to_numpy(), loadings
+    )
+
+
+def test_metadata_tables_match_source(small, small_source):
+    """The container hands out the same names and numbers as for the source object."""
+    container, source = _container(small), _container(small_source)
+    for table in ("observation_metadata", "variable_metadata"):
+        result, expected = getattr(container, table)(), getattr(source, table)()
+        assert list(result.index) == list(expected.index)
+        assert list(result.columns) == list(expected.columns)
+    assert container.observation_metadata()["threads"].to_list() == [1, 2, 3, 4]
+    assert container.variable_metadata()["rank"].to_list() == [1, 2, 3, 4, 5]
+
+
 def test_frame_selection_and_identifiers(small):
     frame = cl.build_frame(small, axis=0, metadata_columns="threads", observation_id_column=None)
     assert frame.columns == ["threads"]

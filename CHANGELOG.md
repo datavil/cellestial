@@ -37,11 +37,13 @@ that size themselves, and a fix for tissue images that were drawn upside down.
 ### Changed: colors
 
 A group now has the same color in embedding, spatial, bar and scatter plots and in
-the group bars of heatmaps, as long as the plots show the same groups. The palette,
-bright dusk, has 30 vivid colors that start with orange and blue. Above 30 groups
-the colors are evenly spaced hues. Expression runs from grey through blues, light to
-dark. Layers such as `scale_color_brewer(palette="Set2")` replace any of these, and
-the former values below bring back the old look.
+the group bars of heatmaps. The palette, bright dusk, has 30 vivid colors that start with orange and blue, followed by darker
+and lighter versions of them, 90 in all. A color depends only on the position of the
+group in the data: neither adding groups nor plotting a few with `groups` or
+`highlight` changes the others. Above 90 groups the colors start over, with a warning.
+Expression runs from grey through blues, light to dark. Layers such as
+`scale_color_brewer(palette="Set2")` replace any of these, and the former values below
+bring back the old look.
 
 | Plots | Now | Before |
 |---|---|---|

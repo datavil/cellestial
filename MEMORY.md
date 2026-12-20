@@ -42,6 +42,7 @@
 - [Project: Atlas container](project_atlas_container.md) — cytoplex Atlas goes through `_AtlasContainer`; one `select` per frame, rankings and dendrograms are computed on request, unique string columns slow every read
 - [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
 - [Project: ggrust mirrors images on a reversed axis](project_ggrust_image_reversed_axis.md) — `geom_imshow` + `scale_y_reverse` draws upside down; spatial passes a flipped `extent`
+- [Project: Default colors by position](project_default_colors_by_position.md) — Category colors depend on position only; no count-based palette switch, filtered groups keep their color
 
 
 ---
@@ -1131,3 +1132,18 @@ ggrust draws `geom_imshow` upside down when the y axis is reversed; lets-plot ke
 **Why:** tissue images were upside down under correct spots from 0.61.0 to 1.0.2, unnoticed because tests only checked specs.
 
 **How to apply:** check image plots by rendering real tissue and comparing spots with the tissue edge. `test_spatial_image_is_upright_under_the_spots` fails if ggrust changes this. Spot size uses `size_unit="x"` (axis units), so it follows `ggsize` and `crop`.
+
+## Source: project_default_colors_by_position.md
+
+---
+name: default-colors-by-position
+description: Category colors depend on position only; no count-based palette switch, filtered groups keep their color
+metadata:
+  type: project
+---
+
+Default category colors depend only on the position of a category in the column's full category list (`_categorical_scale`, `_CATEGORY_COLORS`: bright dusk, then darker, then lighter, 90 in all). Never choose a palette by the number of groups, and never number only the plotted groups.
+
+**Why:** cellestial forbids unpredictable behavior. The first version switched to hue above 30 groups, which recolored every group, and `groups=`/`highlight` recolored the remaining ones. The user rejected the switch on 2026-12-20.
+
+**How to apply:** pass the filtered `pl.Enum` column (its dtype keeps the dropped categories) to `_categorical_scale`. A dict of colors in `scale_color_manual` is no alternative: ggrust turns its keys into breaks, so absent groups show up in the legend. Layers that filter later (`highlight`) must add the scale for the groups that remain.

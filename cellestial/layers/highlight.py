@@ -17,7 +17,7 @@ from cellestial.util.errors import (
     MissingAestheticError,
     NonCategoricalColumnError,
 )
-from cellestial.util.utilities import _require_categories
+from cellestial.util.utilities import _categorical_scale, _require_categories
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -165,12 +165,23 @@ def highlight(
         _require_categories(
             groups, available, parameter="groups", column=column, column_parameter=aesthetic
         )
-        return gghighlight(
+        highlighted = gghighlight(
             pl.col(column).is_in(groups),
             use_group_by=False,
             use_direct_label=False,
             unhighlighted_params=unhighlighted_params,
             calculate_per_facet=calculate_per_facet,
         )
+        # only the highlighted groups reach the color scale, so the default one has to
+        # skip the colors of the others; a scale of the user stays as it is
+        scales = [
+            scale
+            for scale in receiving_plot.as_dict()["scales"]
+            if scale.get("aesthetic") == aesthetic
+        ]
+        if scales and scales[-1] == _categorical_scale(frame[column], aesthetic).as_dict():
+            shown = frame[column].filter(frame[column].is_in(groups))
+            return highlighted + _categorical_scale(shown, aesthetic)
+        return highlighted
 
     return DeferredLayer(_build)

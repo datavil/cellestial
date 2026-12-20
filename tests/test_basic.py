@@ -244,5 +244,6 @@ def test_points_share_the_colors_of_the_embedding(adata, group_key, function, ae
         return [s for s in spec.get("scales", []) if s["aesthetic"] == aesthetic]
 
     (scale,) = color_scales(group_key)
-    assert scale["values"] == _BRIGHT_DUSK
+    (umap_scale,) = cl.umap(adata, group_key).as_dict()["scales"]
+    assert scale["values"] == umap_scale["values"] == _BRIGHT_DUSK[: len(scale["values"])]
     assert not color_scales("pct_counts_mt")
