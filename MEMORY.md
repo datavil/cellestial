@@ -43,6 +43,7 @@
 - [Feedback: cytoplex problems become issues](feedback_cytoplex_issues.md) — Open an issue at datavil/cytoplex (confirmed on main), never a workaround in cellestial
 - [Project: ggrust mirrors images on a reversed axis](project_ggrust_image_reversed_axis.md) — `geom_imshow` + `scale_y_reverse` draws upside down; spatial passes a flipped `extent`
 - [Project: Default colors by position](project_default_colors_by_position.md) — Category colors depend on position only; no count-based palette switch, filtered groups keep their color
+- [Feedback: Plain legend titles](feedback_plain_legend_titles.md) — Legend titles are plain in every plot, never bold
 
 
 ---
@@ -794,21 +795,31 @@ composite) layout notes:
   `_blank_strip_theme`) carry `legend_position="bottom"` + `_LEGEND_THEME`
   (key_size=10, text size 9, title size 10); the grid carries only
   `theme(legend_position="bottom", legend_box="horizontal", legend_direction="horizontal")`.
-  Other facts: collected legends arrange as ONE row (`legend_box="horizontal"`) or ONE
-  column (`"vertical"`) only, no N-per-row / ncol / wrapping (verified; manual
-  carrier-plot hack looks bad). No legend-title-position param either, but
-  `legend_direction="vertical"` puts each title above its keys.
+  Since the port to a single ggrust plot (checked on 1.3.0): legends that do not fit one
+  row wrap into more rows by themselves, and `legend_title_position="top"` puts titles
+  above the keys. `_LEGEND_THEME` uses it (2026-12-20), because titles beside the keys
+  have no gap and touch the color bars.
+- **Pale tracks (fixed 2026-12-20)**: ggrust smooths tile edges, so tiles that only
+  touch blend with the white background; with ~1000 tiles the tracks turned paler than
+  their legend. `_track_layers` lets each tile reach under the next ones
+  (`width_unit="identity"`, rows sorted by position). Sorting changes the order in which
+  categories first appear, hence their colors: text columns become a `pl.Enum` first.
+  ggrust has no side-panel raster, which would be the cleaner fix.
 - Each annotation track gets a distinct ColorBrewer palette cycled from
   `_BREWER_PALETTES` via `scale_fill_brewer` (categorical tracks only; numeric keep
   the gray gradient). Palette order is qualitative-first (Spectral, Accent, Dark2,
   Paired, Pastel1/2, Set1/2/3) then diverging. Strip x-axis lines removed via
   `axis_line=element_blank()`.
-- **Bold legend titles**: a legend title's `face` is inherited from the parent
-  `title` element, NOT from `legend_title` (setting `face` on `legend_title` does
-  nothing). So `_LEGEND_THEME` sets `title=element_text(face="bold")` (safe because
-  axis titles are blanked). This bolds the categorical track titles; the continuous
-  colorbar ("value") title does NOT bold under gggrid collection (lets-plot quirk,
-  unresolved).
+- **Legend titles are plain** since 2026-12-20, see [[feedback_plain_legend_titles]].
+- **Transposed tree on top** (2026-12-20): `guide_axis_dendro(side="opposite")` with the
+  x axis at the bottom and `axis_text_x` blank. ggrust keeps a line of text free for an
+  x axis with `breaks=[]`, and reads `position="bottom"` on `scale_ysidex_discrete` as
+  unset, so the names follow the main axis: a top axis would pull them under the tree.
+- **Track titles**: size 9; titled x-band tracks default to 0.06 of the heatmap. Many
+  titled tracks in a small plot still touch: use a larger `ggsize` or track width.
+- **Group titles** (`group_titles=True`, 2026-12-20): labels of the observation axis, so
+  ggrust reserves their room and puts the tree outside them. Crowded names overlap;
+  `guide_axis_mark` spreads them but spills past an upright plot with many groups.
 - **`layers` param**: `annotated_heatmap(..., layers=...)` adds extra lets-plot
   layers to the heatmap; accepts a single `FeatureSpec` OR a sequence of them. A
   `scale_fill_*` like `scale_fill_viridis()` overrides the default value gradient
@@ -1147,3 +1158,22 @@ Default category colors depend only on the position of a category in the column'
 **Why:** cellestial forbids unpredictable behavior. The first version switched to hue above 30 groups, which recolored every group, and `groups=`/`highlight` recolored the remaining ones. The user rejected the switch on 2026-12-20.
 
 **How to apply:** pass the filtered `pl.Enum` column (its dtype keeps the dropped categories) to `_categorical_scale`. A dict of colors in `scale_color_manual` is no alternative: ggrust turns its keys into breaks, so absent groups show up in the legend. Layers that filter later (`highlight`) must add the scale for the groups that remain.
+
+---
+
+## Source: feedback_plain_legend_titles.md
+
+---
+name: feedback_plain_legend_titles
+description: Legend titles are plain (not bold) in every plot
+metadata:
+  type: feedback
+---
+
+Legend titles are plain in every plot, never bold. The user chose "plain everywhere"
+on 2026-12-20, after the themes turned out to disagree.
+
+**Why:** the plots should look alike; bold was only in `annotated_heatmap` and the
+distribution themes.
+**How to apply:** set no `face="bold"` on `legend_title` or `title` in a theme. Users opt
+in with `theme(legend_title=element_text(face="bold"))`.

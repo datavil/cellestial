@@ -37,9 +37,11 @@ from ggrust import (
     scale_fill_manual,
     scale_x_continuous,
     scale_x_dendro,
+    scale_xsidey_continuous,
     scale_xsidey_discrete,
     scale_y_continuous,
     scale_y_dendro,
+    scale_ysidex_continuous,
     scale_ysidex_discrete,
     theme,
 )
@@ -97,14 +99,24 @@ _TRACK_PALETTES = (
     "RdYlGn",
 )
 
-# Legend element sizing. `title` carries the bold: lets-plot resolves a legend title's `face` from the
-# parent `title` element, so setting `face` on `legend_title` alone has no effect.
-# Axis titles are blanked here, so this only bolds the (legend) titles.
+# A track tile reaches at least this share (one in so many) of its band under the next tiles.
+_TRACK_REACHES = 100
+
+# Default share of the heatmap one annotation track takes. Tracks above or below it
+# are thicker when titled: their names are stacked, one line of text per track.
+_TRACK_SHARE = 0.025
+_TITLED_TRACK_SHARE = 0.06
+
+# Legend sizing. Each title sits above its keys, left-aligned: beside them it touches
+# the color bar and takes the width the legends need to share a row.
 _LEGEND_THEME = theme(
     legend_key_size=10,
     legend_text=element_text(size=9),
-    legend_title=element_text(size=10),
-    title=element_text(face="bold"),
+    legend_title=element_text(size=10, hjust=0),
+    legend_title_position="top",
+    legend_spacing_x=20,
+    legend_spacing_y=4,
+    legend_key_spacing_x=5,
 )
 
 
@@ -268,6 +280,9 @@ def _annotation_scale(
     if colors is None:
         if numeric:
             return scale_fill_gradient(low="#f0f0f0", high="#1a1a1a", name=series.name, **guide)
+        if series.null_count() == len(series):
+            # no category to color, but a scale needs a color
+            return scale_fill_manual(values=["gray"], name=series.name, **guide)
         if palette is None:
             return _categorical_scale(series, "fill", name=series.name, **guide)
         return scale_fill_brewer(palette=palette, name=series.name, **guide)
@@ -288,10 +303,16 @@ def _annotation_scale(
     return scale_fill_manual(values=colors, name=series.name, **guide)
 
 
+def _appearance_order(series: pl.Series) -> list[str]:
+    """Return the distinct values of `series` as text, in order of appearance."""
+    return series.drop_nulls().unique(maintain_order=True).cast(pl.String).to_list()
+
+
 def _track_layers(
     frame: pl.DataFrame,
     annotations: Sequence[str],
     *,
+    shared: str,
     band: Literal["x", "y"],
     far: bool,
     colors: Mapping[str, AnnotationColors],
@@ -305,7 +326,7 @@ def _track_layers(
 
     Notes
     -----
-    `frame` holds the band's position column (shared with the heatmap axis) and
+    `frame` holds the band's position column `shared` (along the heatmap axis) and
     the annotation columns. Each track is a level of the band's discrete cross
     axis, named after its column. The first listed is the outermost, so on a
     `far` band (right or top, where the cross axis grows away from the heatmap)
@@ -313,13 +334,39 @@ def _track_layers(
     so the track names take no room. `titles_below` puts a y band's names
     below it instead of above (an x band's sit on its right either way).
     Without `legend` the tracks draw no
-    legends.
+    legends. Every tile but the last reaches under the next ones, which are drawn
+    over it: tiles that only touch blend with the background along their edges, and
+    tracks of many cells turn paler than their legend. The reach grows with the
+    number of tiles, so that it spans a few pixels when a tile is thinner than one.
     """
-    side_tile = geom_xsidetile if band == "x" else geom_ysidetile
+    side_tile, position, extent = (
+        (geom_xsidetile, "x", "width") if band == "x" else (geom_ysidetile, "y", "height")
+    )
+    following = pl.len().cast(pl.Float64) - 1 - pl.int_range(pl.len())
+    reach = pl.min_horizontal(following, pl.lit(max(1.0, frame.height / _TRACK_REACHES)))
+    # Sorting the tiles must not change the colors, given in order of appearance.
+    levels = [
+        pl.col(name).cast(pl.String).cast(pl.Enum(_appearance_order(frame[name])))
+        for name in annotations
+        if frame.schema[name] in (pl.String, pl.Boolean)
+    ]
+    tiles = (
+        frame.with_columns(levels)
+        .sort(shared)
+        .with_columns(
+            (pl.col(shared) + reach / 2).alias(f"{shared}_center"),
+            (1 + reach).alias(f"{shared}_extent"),
+        )
+    )
     layers: list[FeatureSpec] = []
     for annotation in annotations:
         layers.append(new_scale_fill())
-        layers.append(side_tile(aes(fill=annotation), data=frame))
+        tile_mapping = aes(
+            **{position: f"{shared}_center", extent: f"{shared}_extent", "fill": annotation}
+        )
+        # the tooltip names the track's value only, not the tile's extent
+        tile_options: dict[str, Any] = {f"{extent}_unit": "identity", "tooltips": [annotation]}
+        layers.append(side_tile(tile_mapping, data=tiles, **tile_options))
         layers.append(
             _annotation_scale(
                 frame[annotation],
@@ -461,11 +508,12 @@ def annotated_heatmap(
     group_lines_color: str = "white",
     group_lines_size: float = 0.6,
     group_lines_kwargs: dict | None = None,
+    group_titles: bool = False,
     dendrogram_color: str = "black",
     dendrogram_size: float = 0.5,
     dendrogram_key: str | None = None,
-    column_annotation_height: float = 0.025,
-    row_annotation_width: float = 0.025,
+    column_annotation_height: float | None = None,
+    row_annotation_width: float | None = None,
     column_annotation_position: Literal["top", "bottom"] = "top",
     row_annotation_position: Literal["left", "right"] = "left",
     row_track_titles: bool = False,
@@ -550,16 +598,23 @@ def annotated_heatmap(
         Size (thickness) of the group separator lines.
     group_lines_kwargs : dict | None, default=None
         Additional parameters for the group separator `geom_segment`.
+    group_titles : bool, default=False
+        Whether to name each `group_by` group beside its block, outside the
+        annotation tracks (left of the heatmap, or above it under `transpose`).
+        Requires `group_by`.
     dendrogram_color : str, default='black'
         Color of the dendrogram segments.
     dendrogram_size : float, default=0.5
         Size (thickness) of the dendrogram segments.
     dendrogram_key : str | None, default=None
         Specific key holding the precomputed dendrogram.
-    column_annotation_height : float, default=0.025
-        Height of each column annotation track, relative to the heatmap.
-    row_annotation_width : float, default=0.025
-        Width of each row annotation track, relative to the heatmap.
+    column_annotation_height : float | None, default=None
+        Height of each column annotation track, relative to the heatmap. `None`
+        is 0.025, or 0.06 when the tracks are titled and lie above or below the
+        heatmap, so that their names do not overlap.
+    row_annotation_width : float | None, default=None
+        Width of each row annotation track, relative to the heatmap. `None` is as
+        for `column_annotation_height`.
     column_annotation_position : {'top', 'bottom'}, default='top'
         Which side of the heatmap the column (variable) tracks sit on. Under
         `transpose` this reflects to the left/right side (top to left, bottom
@@ -647,8 +702,8 @@ def annotated_heatmap(
     InvalidArgumentError
         If `annotation_colors` gives a category -> color mapping for a numeric
         track, `dendrogram` is set without `group_by`, `key_labels` holds a name
-        that is not in `keys`, or `group_labels` is set without
-        `variable_group_by` or names a block it does not have.
+        that is not in `keys`, `group_titles` is set without `group_by`, or
+        `group_labels` is set without `variable_group_by` or names a block it does not have.
 
     Notes
     -----
@@ -657,6 +712,12 @@ def annotated_heatmap(
     bands that share the heatmap's axes (and its zoom, with `interactive`).
     Each track has its own fill scale (`new_scale_fill`) and legend, and is
     labelled on its band's axis.
+
+    The `group_titles` are axis labels, so a theme styles them, e.g.
+    `theme(axis_text_y=element_text(size=8))` (`axis_text_x` under `transpose`).
+    The names of many small groups can overlap: enlarge the plot with `ggsize()`,
+    or, without a dendrogram, spread them with leader lines by adding
+    `guides(y=guide_axis_mark())` (`x` under `transpose`).
 
     When `dendrogram=True` and the requested dendrogram is absent from
     `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
@@ -694,6 +755,12 @@ def annotated_heatmap(
         msg = (
             "`group_by` is required when `dendrogram=True`. "
             "Pass the grouping column as `group_by`, or set `dendrogram=False`."
+        )
+        raise InvalidArgumentError(msg)
+    if group_titles and group_by is None:
+        msg = (
+            "`group_by` is required when `group_titles=True`: the titles name its groups. "
+            "Pass the grouping column as `group_by`, or set `group_titles=False`."
         )
         raise InvalidArgumentError(msg)
     if key_labels is not None:
@@ -916,6 +983,20 @@ def annotated_heatmap(
         "bottom": "right",
     }
     observation_side = reflect[row_annotation_position] if transpose else row_annotation_position
+    # GROUP TITLES: the labels of the observation axis, at the center of each block.
+    if group_titles:
+        assert group_by is not None  # guaranteed by the guard above
+        centers = observations.group_by(pl.col(group_by).cast(pl.String)).agg(
+            pl.col("position_y").mean()
+        )
+        observation_axis = scale_x_continuous if transpose else scale_y_continuous
+        observation_scale = observation_axis(
+            breaks=centers["position_y"].to_list(),
+            labels=centers[group_by].to_list(),
+            limits=list(observation_limits),
+            expand=[0, 0],
+            position=observation_side,
+        )
     variable_side = (
         reflect[column_annotation_position] if transpose else column_annotation_position
     )
@@ -929,6 +1010,9 @@ def annotated_heatmap(
 
     # COLUMN annotation tracks (variable metadata), in the band along the variable axis.
     variable_band: Literal["x", "y"] = "x" if variable_side in ("top", "bottom") else "y"
+    if column_annotation_height is None:
+        titled = column_track_titles and variable_band == "x"
+        column_annotation_height = _TITLED_TRACK_SHARE if titled else _TRACK_SHARE
     variable_layers: list[FeatureSpec] = []
     if column_annotations:
         variables = build_frame(
@@ -943,21 +1027,29 @@ def annotated_heatmap(
         variable_layers = _track_layers(
             variables,
             column_annotations,
+            shared="position_x",
             band=variable_band,
             far=variable_side in ("right", "top"),
             colors=annotation_colors,
             palette_of=palette_of,
             titles=column_track_titles,
-            titles_below=row_track_titles,
+            # a tree above or below the heatmap needs the names on the other side
+            titles_below=(
+                observation_side == "top" if dendrogram and transpose else row_track_titles
+            ),
             legend=annotation_legends,
         )
 
     # ROW annotation tracks (observation metadata), in the band along the observation axis.
     observation_band: Literal["x", "y"] = "y" if variable_band == "x" else "x"
+    if row_annotation_width is None:
+        titled = row_track_titles and observation_band == "x"
+        row_annotation_width = _TITLED_TRACK_SHARE if titled else _TRACK_SHARE
     observation_far = observation_side in ("right", "top")
     observation_layers = _track_layers(
         observations.select("position_y", *row_annotations),
         row_annotations,
+        shared="position_y",
         band=observation_band,
         far=observation_far,
         colors=annotation_colors,
@@ -981,15 +1073,21 @@ def annotated_heatmap(
             for group in tree.ordered_labels
         }
         dendro_axis = scale_x_dendro if transpose else scale_y_dendro
+        # A tree on top leaves its axis below, where the names of a y band can go: ggrust
+        # draws those beside the main axis unless they are asked to be on top.
+        # Group titles lie between the tree and the tracks, so their axis stays on top.
+        on_top = observation_side == "top" and not group_titles
         # Upright, the first group sits at the top: the tree runs top-down.
         observation_scale = dendro_axis(
             tree,
-            breaks=[],
+            # the levels are rows, so a group's title sits at its middle one
+            breaks=[run[len(run) // 2] for run in runs.values()] if group_titles else [],
+            labels=list(runs) if group_titles else None,
             expand=[0, 0],
             reverse=not transpose,
-            position=observation_side,
+            position="bottom" if on_top else observation_side,
             leaf_levels=runs,
-            guide=guide_axis_dendro(),
+            guide=guide_axis_dendro(side="opposite" if on_top else "axis"),
         )
         plot += _dendrogram_line_theme(
             color=dendrogram_color, size=dendrogram_size, axis="x" if transpose else "y"
@@ -1028,6 +1126,12 @@ def annotated_heatmap(
             kwargs=group_labels_kwargs or {},
         )
         variable_thickness += _BRACKET_WIDTH + group_labels_width
+        if not column_annotations:
+            # Without tracks to name, the band's axis would show the bracket's units.
+            band_axis = (
+                scale_xsidey_continuous if variable_band == "x" else scale_ysidex_continuous
+            )
+            variable_layers.append(band_axis(breaks=[]))
 
     # KEY LABELS: the chosen keys' axis labels, spread evenly with leader lines
     # (`guide_axis_mark`), on the side opposite the variable tracks.
@@ -1079,12 +1183,21 @@ def annotated_heatmap(
             ggside_panel_scale_y=thickness["y"] or None,
             # A panel border boxes the heatmap only, not the track bands.
             ggside_panel_border=element_blank(),
+            ggside_axis_text=element_text(size=9),
             legend_position="bottom" if legend else "none",
             legend_box="horizontal",
             legend_direction="horizontal",
         )
         + _LEGEND_THEME
     )
+    if group_titles:
+        names = element_text(size=10)
+        plot += theme(axis_text_x=names) if transpose else theme(axis_text_y=names)
+    elif dendrogram and transpose:
+        # An x axis without labels still keeps a line of text free, which would part
+        # the tree from the tracks. The track names have an element of their own.
+        names = element_text(size=9) if column_track_titles else element_blank()
+        plot += theme(axis_text_x=element_blank(), ggside_axis_text_x=names)
     if interactive:
         plot += ggtb(size_zoomin=-1)
     return plot

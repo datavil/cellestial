@@ -1,7 +1,11 @@
+import re
+
+import numpy as np
 import polars as pl
 import pytest
-from ggrust import geom_blank
+from ggrust import geom_blank, ggsave
 from ggrust.plot.core import PlotSpec
+from PIL import Image
 
 import cellestial as cl
 from cellestial.complex.annotated_heatmap import _bin_observations
@@ -269,8 +273,9 @@ def test_annotated_heatmap_transpose_moves_dendrogram_above_heatmap(adata, marke
     assert spec["layers"][0]["geom"] == "raster"
     (tree,) = [scale for scale in spec["scales"] if "dendrogram" in scale]
     assert tree["aesthetic"] == "x"
-    assert tree["position"] == "top"
-    assert tree["guide"] == {"name": "axis_dendro"}
+    # above the heatmap: across from its axis, which stays below
+    assert tree["position"] == "bottom"
+    assert tree["guide"] == {"name": "axis_dendro", "side": "opposite"}
     # every observation row is one level of the tree's leaves
     rows = [level for levels in tree["leaf_levels"].values() for level in levels]
     assert sorted(rows, key=int) == [str(index) for index in range(len(rows))]
@@ -539,3 +544,190 @@ def test_annotated_heatmap_first_track_without_groups(adata, markers, cluster_ke
     remaining = iter(umap_scale["values"])
     assert len(scale["values"]) > 10
     assert all(color in remaining for color in scale["values"])
+
+
+def test_annotated_heatmap_legend_titles_sit_above_their_keys(adata, markers, group_key):
+    theme = cl.annotated_heatmap(
+        adata, keys=markers[:2], group_by=group_key, row_annotations=group_key, max_rows=20
+    ).as_dict()["theme"]
+
+    # beside the keys, a title touches the color bar
+    assert theme["legend_title_position"] == "top"
+    assert theme["legend_title"]["hjust"] == 0
+
+
+@pytest.mark.parametrize("max_rows", [1000, None])
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_track_colors_match_their_legend(
+    adata, markers, group_key, tmp_path, transpose, max_rows
+):
+    # thin tiles that only touch let the white background through at their edges
+    groups = adata.obs[group_key].astype(str).unique()
+    plot = cl.annotated_heatmap(
+        adata,
+        keys=markers[:3],
+        group_by=group_key,
+        row_annotations=group_key,
+        annotation_colors={group_key: dict.fromkeys(groups, "#8e063b")},
+        row_annotation_width=0.2,
+        legend=False,
+        transpose=transpose,
+        max_rows=max_rows,
+    )
+    path = tmp_path / "tracks.png"
+    ggsave(plot, str(path))
+    pixels = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    if not transpose:
+        pixels = pixels.transpose(1, 0, 2)
+    distance = np.abs(pixels - [142, 6, 59]).max(axis=2)
+    # the line through the middle of the track band, without its two ends
+    band = distance[int(np.argmax((distance <= 2).sum(axis=1)))]
+    track = np.flatnonzero(band <= 2)
+    inside = band[track[0] + 2 : track[-1] - 1]
+    assert inside.size > 100
+    assert inside.max() <= 2
+
+
+def test_annotated_heatmap_text_tracks_keep_their_category_order(adata, markers):
+    # colors follow the order of appearance, top row first, however the tiles are sorted
+    adata = adata[:40].copy()
+    adata.obs["text"] = np.repeat(["second", "first"], 20).astype(object)
+    plot = cl.annotated_heatmap(adata, keys=markers[:2], row_annotations="text")
+    labels = re.findall(r">(second|first)<", plot.to_svg())
+    assert labels == ["second", "first"]
+
+
+def test_annotated_heatmap_track_tiles_keep_their_helper_columns_internal(adata, markers):
+    adata = adata[:40].copy()
+    adata.obs["_extent"] = np.repeat(["low", "high"], 20).astype(object)
+    plot = cl.annotated_heatmap(
+        adata, keys=markers[:2], row_annotations="_extent", interactive=True
+    )
+    # a track may carry any name, and its tooltip holds its value only
+    assert re.findall(r">(low|high)<", plot.to_svg()) == ["low", "high"]
+    html = plot.to_html()
+    assert '"label":"_extent"' in html
+    assert "position_y_extent" not in html
+
+
+@pytest.mark.parametrize("column_track_titles", [False, True])
+def test_annotated_heatmap_transposed_tree_touches_the_tracks(
+    adata, markers, group_key, column_track_titles
+):
+    svg = cl.annotated_heatmap(
+        adata,
+        keys=markers[:2],
+        group_by=group_key,
+        row_annotations=[group_key],
+        column_annotations=["highly_variable"],
+        column_track_titles=column_track_titles,
+        dendrogram=True,
+        transpose=True,
+        max_rows=20,
+    ).to_svg()
+    tree = svg[svg.index("dendrogram-x") :]
+    path = re.search(r' d="([^"]+)"', tree)
+    assert path is not None
+    leaves = max(float(y) for _, y in re.findall(r"(-?[\d.]+)[ ,](-?[\d.]+)", path.group(1)))
+    track = re.search(r'<rect [^>]*\by="([\d.]+)"', svg[svg.index('class="side-x"') :])
+    assert track is not None
+    assert 0 <= float(track.group(1)) - leaves < 6
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_titled_tracks_have_room_for_their_names(
+    adata, markers, group_key, cluster_key, transpose
+):
+    def theme_of(**kwargs):
+        return cl.annotated_heatmap(
+            adata,
+            keys=markers[:2],
+            row_annotations=[group_key, cluster_key],
+            row_track_titles=True,
+            transpose=transpose,
+            max_rows=20,
+            **kwargs,
+        ).as_dict()["theme"]
+
+    panel = "ggside_panel_scale_x" if transpose else "ggside_panel_scale_y"
+    # names stacked beside an x band need a line of text per track
+    assert theme_of()[panel] == pytest.approx(0.12 if transpose else 0.05)
+    # a given width is kept
+    assert theme_of(row_annotation_width=0.01)[panel] == pytest.approx(0.02)
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_track_of_missing_text(adata, markers, group_key, transpose):
+    data = adata[:50].copy()
+    data.obs["empty"] = np.full(data.n_obs, None, dtype=object)
+    svg = cl.annotated_heatmap(
+        data, keys=markers[:2], row_annotations=["empty", group_key], transpose=transpose
+    ).to_svg()
+    assert svg.startswith("<svg")
+
+
+@pytest.mark.parametrize("dendrogram", [False, True])
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_group_titles_at_the_block_centers(
+    adata, markers, group_key, transpose, dendrogram
+):
+    plot = cl.annotated_heatmap(
+        adata,
+        keys=markers[:2],
+        group_by=group_key,
+        row_annotations=[group_key],
+        group_titles=True,
+        legend=False,
+        dendrogram=dendrogram,
+        transpose=transpose,
+        max_rows=100,
+    )
+    spec = plot.as_dict()
+    axis = "x" if transpose else "y"
+    (scale,) = [
+        scale
+        for scale in spec["scales"]
+        if scale.get("aesthetic") == axis and "ggside" not in scale
+    ]
+    groups = adata.obs[group_key].dropna().astype(str).unique().tolist()
+    assert sorted(scale["labels"]) == sorted(groups)
+    assert scale["position"] == ("top" if transpose else "left")
+
+    (layer,) = _side_layers(spec, axis)
+    track = pl.DataFrame(layer["data"])
+    spans = track.group_by(pl.col(group_key).cast(pl.String)).agg(
+        ((pl.col("position_y").min() + pl.col("position_y").max()) / 2).alias("center")
+    )
+    centers = dict(spans.iter_rows())
+    for position, label in zip(scale["breaks"], scale["labels"], strict=True):
+        # a dendrogram's axis has one level per row, so the center is the nearest row
+        assert float(position) == pytest.approx(centers[label], abs=0.5 if dendrogram else 1e-9)
+
+    svg = plot.to_svg()
+    assert all(f">{group}</text>" in svg for group in groups)
+
+
+def test_annotated_heatmap_group_titles_require_group_by(adata, markers):
+    with pytest.raises(InvalidArgumentError, match="`group_by` is required when `group_titles"):
+        cl.annotated_heatmap(adata, keys=markers[:2], group_titles=True)
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_group_labels_without_tracks_show_no_band_axis(
+    adata, markers, transpose
+):
+    keys = markers[:4]
+    plot = cl.annotated_heatmap(
+        _module_data(adata, keys),
+        keys=keys,
+        variable_group_by="module",
+        group_labels={"a": "Adhesion"},
+        transpose=transpose,
+        legend=False,
+        max_rows=20,
+    )
+    band = "y" if transpose else "x"
+    (scale,) = [scale for scale in plot.as_dict()["scales"] if scale.get("ggside") == band]
+    assert scale["breaks"] == []
+    labels = re.findall(r"<text[^>]*>([^<]*)</text>", plot.to_svg())
+    assert sorted(labels) == sorted([*keys, "Adhesion"])
