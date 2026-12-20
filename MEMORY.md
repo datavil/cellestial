@@ -817,6 +817,9 @@ composite) layout notes:
   unset, so the names follow the main axis: a top axis would pull them under the tree.
 - **Track titles**: size 9; titled x-band tracks default to 0.06 of the heatmap. Many
   titled tracks in a small plot still touch: use a larger `ggsize` or track width.
+- **Group titles** (`group_titles=True`, 2026-12-20): labels of the observation axis, so
+  ggrust reserves their room and puts the tree outside them. Crowded names overlap;
+  `guide_axis_mark` spreads them but spills past an upright plot with many groups.
 - **`layers` param**: `annotated_heatmap(..., layers=...)` adds extra lets-plot
   layers to the heatmap; accepts a single `FeatureSpec` OR a sequence of them. A
   `scale_fill_*` like `scale_fill_viridis()` overrides the default value gradient

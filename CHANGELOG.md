@@ -9,6 +9,11 @@ change. Versions absent from the list were never released.
 
 ## [Unreleased]
 
+### Added
+
+- `annotated_heatmap(group_titles=True)` names each `group_by` group beside its
+  block, between the annotation tracks and the dendrogram.
+
 ### Changed
 
 - The legend titles of `annotated_heatmap` sit above their keys, left-aligned,

@@ -664,3 +664,49 @@ def test_annotated_heatmap_track_of_missing_text(adata, markers, group_key, tran
         data, keys=markers[:2], row_annotations=["empty", group_key], transpose=transpose
     ).to_svg()
     assert svg.startswith("<svg")
+
+
+@pytest.mark.parametrize("dendrogram", [False, True])
+@pytest.mark.parametrize("transpose", [False, True])
+def test_annotated_heatmap_group_titles_at_the_block_centers(
+    adata, markers, group_key, transpose, dendrogram
+):
+    plot = cl.annotated_heatmap(
+        adata,
+        keys=markers[:2],
+        group_by=group_key,
+        row_annotations=[group_key],
+        group_titles=True,
+        legend=False,
+        dendrogram=dendrogram,
+        transpose=transpose,
+        max_rows=100,
+    )
+    spec = plot.as_dict()
+    axis = "x" if transpose else "y"
+    (scale,) = [
+        scale
+        for scale in spec["scales"]
+        if scale.get("aesthetic") == axis and "ggside" not in scale
+    ]
+    groups = adata.obs[group_key].dropna().astype(str).unique().tolist()
+    assert sorted(scale["labels"]) == sorted(groups)
+    assert scale["position"] == ("top" if transpose else "left")
+
+    (layer,) = _side_layers(spec, axis)
+    track = pl.DataFrame(layer["data"])
+    spans = track.group_by(pl.col(group_key).cast(pl.String)).agg(
+        ((pl.col("position_y").min() + pl.col("position_y").max()) / 2).alias("center")
+    )
+    centers = dict(spans.iter_rows())
+    for position, label in zip(scale["breaks"], scale["labels"], strict=True):
+        # a dendrogram's axis has one level per row, so the center is the nearest row
+        assert float(position) == pytest.approx(centers[label], abs=0.5 if dendrogram else 1e-9)
+
+    svg = plot.to_svg()
+    assert all(f">{group}</text>" in svg for group in groups)
+
+
+def test_annotated_heatmap_group_titles_require_group_by(adata, markers):
+    with pytest.raises(InvalidArgumentError, match="`group_by` is required when `group_titles"):
+        cl.annotated_heatmap(adata, keys=markers[:2], group_titles=True)

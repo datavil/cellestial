@@ -506,6 +506,7 @@ def annotated_heatmap(
     group_lines_color: str = "white",
     group_lines_size: float = 0.6,
     group_lines_kwargs: dict | None = None,
+    group_titles: bool = False,
     dendrogram_color: str = "black",
     dendrogram_size: float = 0.5,
     dendrogram_key: str | None = None,
@@ -595,6 +596,10 @@ def annotated_heatmap(
         Size (thickness) of the group separator lines.
     group_lines_kwargs : dict | None, default=None
         Additional parameters for the group separator `geom_segment`.
+    group_titles : bool, default=False
+        Whether to name each `group_by` group beside its block, outside the
+        annotation tracks (left of the heatmap, or above it under `transpose`).
+        Requires `group_by`.
     dendrogram_color : str, default='black'
         Color of the dendrogram segments.
     dendrogram_size : float, default=0.5
@@ -695,8 +700,8 @@ def annotated_heatmap(
     InvalidArgumentError
         If `annotation_colors` gives a category -> color mapping for a numeric
         track, `dendrogram` is set without `group_by`, `key_labels` holds a name
-        that is not in `keys`, or `group_labels` is set without
-        `variable_group_by` or names a block it does not have.
+        that is not in `keys`, `group_titles` is set without `group_by`, or
+        `group_labels` is set without `variable_group_by` or names a block it does not have.
 
     Notes
     -----
@@ -705,6 +710,12 @@ def annotated_heatmap(
     bands that share the heatmap's axes (and its zoom, with `interactive`).
     Each track has its own fill scale (`new_scale_fill`) and legend, and is
     labelled on its band's axis.
+
+    The `group_titles` are axis labels, so a theme styles them, e.g.
+    `theme(axis_text_y=element_text(size=8))` (`axis_text_x` under `transpose`).
+    The names of many small groups can overlap: enlarge the plot with `ggsize()`,
+    or, without a dendrogram, spread them with leader lines by adding
+    `guides(y=guide_axis_mark())` (`x` under `transpose`).
 
     When `dendrogram=True` and the requested dendrogram is absent from
     `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
@@ -742,6 +753,12 @@ def annotated_heatmap(
         msg = (
             "`group_by` is required when `dendrogram=True`. "
             "Pass the grouping column as `group_by`, or set `dendrogram=False`."
+        )
+        raise InvalidArgumentError(msg)
+    if group_titles and group_by is None:
+        msg = (
+            "`group_by` is required when `group_titles=True`: the titles name its groups. "
+            "Pass the grouping column as `group_by`, or set `group_titles=False`."
         )
         raise InvalidArgumentError(msg)
     if key_labels is not None:
@@ -964,6 +981,20 @@ def annotated_heatmap(
         "bottom": "right",
     }
     observation_side = reflect[row_annotation_position] if transpose else row_annotation_position
+    # GROUP TITLES: the labels of the observation axis, at the center of each block.
+    if group_titles:
+        assert group_by is not None  # guaranteed by the guard above
+        centers = observations.group_by(pl.col(group_by).cast(pl.String)).agg(
+            pl.col("position_y").mean()
+        )
+        observation_axis = scale_x_continuous if transpose else scale_y_continuous
+        observation_scale = observation_axis(
+            breaks=centers["position_y"].to_list(),
+            labels=centers[group_by].to_list(),
+            limits=list(observation_limits),
+            expand=[0, 0],
+            position=observation_side,
+        )
     variable_side = (
         reflect[column_annotation_position] if transpose else column_annotation_position
     )
@@ -1042,11 +1073,14 @@ def annotated_heatmap(
         dendro_axis = scale_x_dendro if transpose else scale_y_dendro
         # A tree on top leaves its axis below, where the names of a y band can go: ggrust
         # draws those beside the main axis unless they are asked to be on top.
-        on_top = observation_side == "top"
+        # Group titles lie between the tree and the tracks, so their axis stays on top.
+        on_top = observation_side == "top" and not group_titles
         # Upright, the first group sits at the top: the tree runs top-down.
         observation_scale = dendro_axis(
             tree,
-            breaks=[],
+            # the levels are rows, so a group's title sits at its middle one
+            breaks=[run[len(run) // 2] for run in runs.values()] if group_titles else [],
+            labels=list(runs) if group_titles else None,
             expand=[0, 0],
             reverse=not transpose,
             position="bottom" if on_top else observation_side,
@@ -1148,7 +1182,10 @@ def annotated_heatmap(
         )
         + _LEGEND_THEME
     )
-    if dendrogram and transpose:
+    if group_titles:
+        names = element_text(size=10)
+        plot += theme(axis_text_x=names) if transpose else theme(axis_text_y=names)
+    elif dendrogram and transpose:
         # An x axis without labels still keeps a line of text free, which would part
         # the tree from the tracks. The track names have an element of their own.
         names = element_text(size=9) if column_track_titles else element_blank()
