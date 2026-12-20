@@ -21,6 +21,12 @@ Cellestial is highly integrated with scverse's [AnnData](https://github.com/scve
 
 Cellestial leverages the performance of [Polars](https://pola.rs/) ensuring speed and scalability.
 
+__2.1 million cells, a 29 GB file, drawn in 1 second by cell class and 2.6 seconds by gene, with under 1 GB of memory.__ [See how it was measured](https://cellestial.datavil.org/performance.html#example-2-million-cells).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/datavil/cellestial/master/assets/umap-brain.webp" alt="UMAP of 2.1 million nuclei of the human brain, colored by cell class" width="600">
+</p>
+
 
 ## Installation
 
@@ -255,6 +261,7 @@ See the [migration guide](https://cellestial.datavil.org/migrating_from_scanpy.h
 ## Documentation
 
 - [Quickstart](https://cellestial.datavil.org/quickstart.html) — guided tour of the API.
+- [Gallery](https://cellestial.datavil.org/gallery.html): plots of nine datasets with their code.
 - [Features](https://cellestial.datavil.org/features.html) — tooltips, layers, grids, colors, faceting.
 - [API reference](https://cellestial.datavil.org/API.html) — every function.
 - [Migrating from Scanpy](https://cellestial.datavil.org/migrating_from_scanpy.html).
