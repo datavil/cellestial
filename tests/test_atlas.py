@@ -8,6 +8,8 @@ synthetic stores cover symbols, lazy steps and stale columns.
 
 from __future__ import annotations
 
+import inspect
+
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -31,7 +33,12 @@ from cellestial.util.utilities import _is_atlas
 
 cytoplex = pytest.importorskip("cytoplex")
 
-from cytoplex import cell_column, gene_column, qc  # noqa: E402
+from cytoplex import cell_column, qc  # noqa: E402
+
+# cytoplex 0.4 calls genes features.
+RENAMED = hasattr(cytoplex.Atlas, "count_features")
+gene_column = cytoplex.feature_column if RENAMED else cytoplex.gene_column
+gene_mean_counts = qc.feature_mean_counts if RENAMED else qc.gene_mean_counts
 
 GROUP = "cell_type_lvl1"
 GENES = ["CD3D", "MS4A1", "LYZ", "NKG7"]
@@ -75,6 +82,11 @@ def small(small_source, tmp_path):
     small_source.write_h5ad(tmp_path / "small.h5ad")
     cytoplex.convert(tmp_path / "small.h5ad", tmp_path / "small.cpx", layer="counts")
     return cytoplex.scan(tmp_path / "small.cpx").with_default_layer("counts")
+
+
+def _method(atlas, name: str):
+    """Return a method of the Atlas by its cytoplex 0.3 name."""
+    return getattr(atlas, name.replace("genes", "features") if RENAMED else name)
 
 
 def _plotted_frames(plot) -> list[pl.DataFrame]:
@@ -250,7 +262,7 @@ def test_stale_column_is_left_out_unless_named(small, tmp_path):
 
 
 def test_stale_gene_column_is_left_out_unless_named(small, tmp_path):
-    small.with_genes(mean=qc.gene_mean_counts()).sink_zarr(tmp_path / "mean.cpx")
+    _method(small, "with_genes")(mean=gene_mean_counts()).sink_zarr(tmp_path / "mean.cpx")
     stored = cytoplex.scan(tmp_path / "mean.cpx").with_default_layer("counts")
     plan = stored.filter(cell_column("threads") > 1)
     assert "mean" in cl.build_frame(stored, axis=1).columns
@@ -335,7 +347,7 @@ def test_one_read_serves_several_plots(atlas, share):
         source = atlas
         options = {"frame": cl.build_frame(atlas, variable_keys=GENES, include_dimensions=2)}
     else:
-        source = atlas.select_genes(GENES).collect()
+        source = _method(atlas, "select_genes")(GENES).collect()
         options = {}
     for gene in GENES:
         columns = ["X_UMAP1", "X_UMAP2", gene]
@@ -456,7 +468,7 @@ def test_ranking_by_integer_groups(atlas):
     frame = pl.DataFrame({"cell_id": atlas.cell_ids(), "number": numbers})
     plan = atlas.join_cells(frame, on="cell_id")
     plot = cl.volcano(plan, "2", group_by="number", min_fraction_expressed=0.1)
-    assert 0 < plot.data.height < atlas.count_genes()
+    assert 0 < plot.data.height < _method(atlas, "count_genes")()
 
 
 def test_detection_rates_of_boolean_groups(atlas):
@@ -537,7 +549,11 @@ def test_elbow_matches_source(atlas, ranked):
     sc.pp.highly_variable_genes(source, n_top_genes=500)
     sc.pp.pca(source, n_comps=10, random_state=0)
     genes = source.var_names[source.var["highly_variable"]].tolist()
-    plan = atlas.select_genes(genes).pca(n_components=10, seed=0, into="X_fresh")
+    selected = _method(atlas, "select_genes")(genes)
+    # From cytoplex 0.3 on, a PCA keeps to the stored highly variable genes unless told not to.
+    parameters = inspect.signature(selected.pca).parameters
+    every_gene = {name: None for name in ("genes", "features") if name in parameters}
+    plan = selected.pca(n_components=10, seed=0, into="X_fresh", **every_gene)
     expected = cl.elbow(source, n_pcs=8).data
     for key in ("X_fresh", "fresh"):
         plotted = cl.elbow(plan, n_pcs=8, pca_key=key).data

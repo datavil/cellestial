@@ -29,6 +29,8 @@ change. Versions absent from the list were never released.
 
 ### Fixed
 
+- Plots of a cytoplex `Atlas` work with cytoplex 0.4, which calls genes features
+  (`atlas.features`, `feature_id`). cytoplex 0.2.1 and later still work.
 - The annotation tracks of `annotated_heatmap` have the colors of their legends.
   With many cells the background showed through between the thin tiles, so the
   tracks looked paler and striped.

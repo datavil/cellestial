@@ -387,14 +387,14 @@ def _atlas_variables_frame(
     selected_columns = _select_metadata_columns(
         container.variable_columns(), metadata_columns, "variables"
     )
-    table = data.genes.to_polars()
+    table = container.variable_table()
     if metadata_columns is None:  # the table leaves out stale columns
         selected_columns = [name for name in selected_columns if name in table.columns]
     else:
         container.require_readable_variable_columns(selected_columns)
     columns = []
     if variable_id_column is not None:
-        columns = [table["gene_id"].alias(variable_id_column)]
+        columns = [table[container.variable_id_column].alias(variable_id_column)]
     _reject_id_column_collision(columns, selected_columns, "variable_id_column", "variable")
     columns.extend(table[name] for name in selected_columns)
 
