@@ -1,6 +1,6 @@
 [project]
 name = "cellestial"
-version = "1.1.0"
+version = "1.1.1"
 description = "Interactive single-cell and spatial omics visualization library"
 authors = [
     { name = "Zaf4", email = "zafermolbio@gmail.com" },
@@ -73,7 +73,7 @@ pytest-playwright = "^0.8.0"
 spatialdata = ">=0.7,<1.0"
 # ome-zarr-models (via spatialdata) needs it on every Python; poetry drops it on 3.14+.
 pydantic-zarr = {version = ">=0.10,<0.11", python = ">=3.12"}
-cytoplex = "^0.2.1"
+cytoplex = ">=0.2.1,<1"
 
 [tool.poetry.group.docs.dependencies]
 sphinx = ">=8.0.0"

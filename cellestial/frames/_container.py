@@ -500,6 +500,58 @@ class _MuDataContainer(_Container):
         return pl.Series(key, aligned)
 
 
+class _AtlasNames:
+    """
+    The names of the installed cytoplex.
+
+    Notes
+    -----
+    cytoplex 0.4 calls genes features, in its functions, its columns and its schema.
+    Typed as `Any`: the names of only one version are in the installed stubs.
+    """
+
+    def __init__(self, data: Any) -> None:
+        import cytoplex
+
+        module: Any = cytoplex
+        self.renamed = renamed = hasattr(data, "count_features")
+        self.identifier = "feature_id" if renamed else "gene_id"
+        self.axis = "features" if renamed else "genes"
+        self.column = module.feature_column if renamed else module.gene_column
+        self.count = data.count_features if renamed else data.count_genes
+        self.mean_counts = module.qc.feature_mean_counts if renamed else module.qc.gene_mean_counts
+
+    def table(self, data: Any) -> Any:
+        """Return the lazy table of the genes of `data`."""
+        return data.features if self.renamed else data.genes
+
+    def with_gene_columns(self, data: Any, **columns: Any) -> Any:
+        """Return the genes of `data` with computed columns."""
+        add = data.with_features if self.renamed else data.with_genes
+        return self.table(add(**columns))
+
+    def expression(self, data: Any, identifier: str) -> Any:
+        """Return the expression of one gene in the default layer."""
+        import cytoplex
+
+        module: Any = cytoplex
+        if self.renamed:
+            # With its layer, the name is never taken for an observation column.
+            return module.col(identifier, layer=data.default_layer)
+        return module.gene_expression(identifier)
+
+    def readable(self, data: Any) -> pl.DataFrame:
+        """Return the names the plan can read: `name`, `kind` and `symbol`."""
+        if self.renamed:
+            return data.names()
+        return data.features().rename({"feature": "name"})
+
+    def pull(self, data: Any, identifiers: list[str], *, layer: str) -> pl.DataFrame:
+        """Return the values of genes, one column each."""
+        pull = data.pull_features if self.renamed else data.pull_genes
+        return pull(identifiers, layer=layer)
+
+
 class _AtlasContainer(_Container):
     """
     Container for a cytoplex Atlas, a lazy plan over an on-disk store.
@@ -515,12 +567,13 @@ class _AtlasContainer(_Container):
     exactly one gene.
     """
 
-    __slots__ = ("_variable_names", "_variable_table")
+    __slots__ = ("_names", "_variable_names", "_variable_table")
 
     _data: Atlas  # ty: ignore[incompatible-attribute-override]
 
     def __init__(self, data: Atlas) -> None:
         self._data = data
+        self._names = _AtlasNames(data)
         self._variable_table: pl.DataFrame | None = None
         self._variable_names: pd.Index | None = None
 
@@ -529,9 +582,9 @@ class _AtlasContainer(_Container):
         if self._variable_table is None:
             # Features are named `layer:gene_id`; neither part can contain a colon.
             self._variable_table = (
-                self._data.features()
-                .filter(pl.col("kind") == "gene")
-                .select(pl.col("feature").str.split(":").list.last().alias("id"), "symbol")
+                self._names.readable(self._data)
+                .filter(pl.col("kind").is_in(["gene", "feature"]))
+                .select(pl.col("name").str.split(":").list.last().alias("id"), "symbol")
                 .unique("id", keep="first", maintain_order=True)
             )
         return self._variable_table
@@ -539,14 +592,29 @@ class _AtlasContainer(_Container):
     def observation_metadata(self) -> pd.DataFrame:
         return self._data.cells.to_polars().to_pandas().set_index("cell_id")
 
+    @property
+    def variable_id_column(self) -> str:
+        """The gene ID column's name: `gene_id`, or `feature_id` from cytoplex 0.4 on."""
+        return self._names.identifier
+
+    def variable_table(self) -> pl.DataFrame:
+        """Return the table of the genes, with their IDs."""
+        return self._names.table(self._data).to_polars()
+
     def variable_metadata(self) -> pd.DataFrame:
-        return self._data.genes.to_polars().to_pandas().set_index("gene_id")
+        return self.variable_table().to_pandas().set_index(self.variable_id_column)
 
     def observation_columns(self) -> pd.Index:
         return pd.Index([name for name in self._data.cells.names() if name != "cell_id"])
 
     def variable_columns(self) -> pd.Index:
-        return pd.Index([name for name in self._data.genes.names() if name != "gene_id"])
+        return pd.Index(
+            [
+                name
+                for name in self._names.table(self._data).names()
+                if name != self._names.identifier
+            ]
+        )
 
     def observation_names(self) -> pd.Index:
         return pd.Index(self._data.cell_ids().to_list())
@@ -649,7 +717,9 @@ class _AtlasContainer(_Container):
         display_names = self._display_names()
         ranked = ranked.with_columns(
             pl.col("group").cast(pl.String),
-            pl.col("gene_id").replace_strict(display_names, return_dtype=pl.String).alias("name"),
+            pl.col(self._names.identifier)
+            .replace_strict(display_names, return_dtype=pl.String)
+            .alias("name"),
         )
         groups = ranked["group"].unique(maintain_order=True).to_list()
         parts = [ranked.filter(pl.col("group") == group) for group in groups]
@@ -684,10 +754,12 @@ class _AtlasContainer(_Container):
         # A boolean is named in lower case.
         value = next(value for value in values if group in (str(value), str(value).lower()))
         cells = self._data.filter(cell_column(group_by) == value)
-        genes = cells.with_genes(cellestial_detected=qc.cells_detected(layer=layer)).genes
+        genes = self._names.with_gene_columns(
+            cells, cellestial_detected=qc.cells_detected(layer=layer)
+        )
         table = genes.to_polars()
         fractions = table["cellestial_detected"] / cells.count_cells()
-        return pd.Series(fractions.to_numpy(), index=table["gene_id"].to_list())
+        return pd.Series(fractions.to_numpy(), index=table[self._names.identifier].to_list())
 
     def dendrogram(
         self, group_by: str, *, modality: str | None = None, use_key: str | None = None
@@ -792,21 +864,22 @@ class _AtlasContainer(_Container):
         -----
         Genes are in descending order of their mean, named as in `ranking`.
         """
-        from cytoplex import qc
         from cytoplex.errors import CytoplexError
 
-        available = self._data.count_genes()
+        available = self._names.count()
         if n > available:
             msg = f"Requested n={n} genes, but only {available} genes available in data."
             raise InvalidArgumentError(msg)
         layer = "cellestial_percentage"
         try:
             percentages = self._data.normalize_total(100, into=layer)
-            table = percentages.with_genes(
-                cellestial_mean=qc.gene_mean_counts(layer=layer)
-            ).genes.to_polars()
+            table = self._names.with_gene_columns(
+                percentages, cellestial_mean=self._names.mean_counts(layer=layer)
+            ).to_polars()
             top = np.argsort(table["cellestial_mean"].to_numpy())[::-1][:n]
-            frame = percentages.pull_genes(table["gene_id"][top].to_list(), layer=layer)
+            frame = self._names.pull(
+                percentages, table[self._names.identifier][top].to_list(), layer=layer
+            )
         except CytoplexError as error:
             msg = f"The `Atlas` cannot compute the percentage of each gene: {error}"
             raise InvalidArgumentError(msg) from error
@@ -829,7 +902,8 @@ class _AtlasContainer(_Container):
 
     def variable_embeddings(self) -> dict[str, NDArray]:
         return {
-            name: self._data.embedding(name).to_numpy() for name in self._embedding_widths("genes")
+            name: self._data.embedding(name).to_numpy()
+            for name in self._embedding_widths(self._names.axis)
         }
 
     def owns_variable(self, key: str) -> bool:
@@ -902,12 +976,11 @@ class _AtlasContainer(_Container):
         KeyNotFoundError
             If a column can no longer be read.
         """
-        from cytoplex import gene_column
         from cytoplex.errors import StaleColumnError
 
         for name in names:
             try:
-                self._data.resolve(gene_column(name))
+                self._data.resolve(self._names.column(name))
             except StaleColumnError as error:
                 msg = f"The `Atlas` cannot provide the requested columns: {error}"
                 raise KeyNotFoundError(msg) from error
@@ -946,7 +1019,6 @@ class _AtlasContainer(_Container):
             If the plan cannot read a request: it has no default layer, or an
             earlier step removed a gene or made a column stale.
         """
-        from cytoplex import gene_expression
         from cytoplex.errors import ResolutionError, StaleColumnError
 
         features = [
@@ -955,13 +1027,13 @@ class _AtlasContainer(_Container):
         ]
         # Numbered names, since a key could clash with an argument of `select`.
         expressions = {
-            f"variable_{index}": gene_expression(self.resolve_variable(key)[1])
+            f"variable_{index}": self._names.expression(self._data, self.resolve_variable(key)[1])
             for index, key in enumerate(variable_keys)
         }
         if not features and not expressions:
             return [self._data.cell_ids()]
         try:
-            frame = self._data.select(*features, **expressions)  # ty: ignore[invalid-argument-type]
+            frame = self._data.select(*features, **expressions)
         except (ResolutionError, StaleColumnError) as error:
             msg = f"The `Atlas` cannot provide the requested columns: {error}"
             raise KeyNotFoundError(msg) from error

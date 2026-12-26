@@ -381,6 +381,7 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `embedding_density`, `_category_levels` (category order from the frame, no second read) | Claude Opus 5.5 |  |
 | `_AtlasContainer.ranking`, `_detection_rates`, `_display_names` (cytoplex ranking returned in the stored layout) | Claude Opus 5.5 |  |
 | `_AtlasContainer.dendrogram`, `highest_expressed`, `reject_modality` | Claude Opus 5.5 |  |
+| `_AtlasNames` (the names of cytoplex 0.2 to 0.4 for `_AtlasContainer`), `_AtlasContainer.variable_table`, `variable_id_column` | Claude Opus 5.6 |  |
 | `_ranking_source`, `_dendrogram_source`, `_check_ranked_column` (extracted from `_resolve_rank_genes_groups_args`) | Claude Opus 5.5 |  |
 | `markers`, `marker_genes`, `marker_genes_dict` (`group_by`), `volcano`, `volcanos` (Atlas branch) | Claude Opus 5.5 |  |
 | `volcano`, `_build_volcano_frame` (prefixed MuData columns, stored ranking kept when a recompute fails) | Claude Opus 5.5 |  |

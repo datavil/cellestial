@@ -7,7 +7,10 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
-## [Unreleased]
+## [1.1.1] - 2026-12-26
+
+Group titles and a cleaner layout for `annotated_heatmap`, fixes for marker genes
+the data lacks, and support for newer cytoplex versions.
 
 ### Added
 
@@ -29,6 +32,8 @@ change. Versions absent from the list were never released.
 
 ### Fixed
 
+- Plots of a cytoplex `Atlas` work with cytoplex 0.4, which calls genes features
+  (`atlas.features`, `feature_id`). cytoplex 0.2.1 and later still work.
 - The annotation tracks of `annotated_heatmap` have the colors of their legends.
   With many cells the background showed through between the thin tiles, so the
   tracks looked paler and striped.
