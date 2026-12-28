@@ -9,11 +9,17 @@ change. Versions absent from the list were never released.
 
 ## [Unreleased]
 
+### Added
+
+- `category_colors(n)` returns the default colors of `n` groups in the order the plots
+  use them, for a legend or table beside a plot (#92).
+
 ### Changed
 
 - With `dendrogram=True`, data with more than 50 variables and no PCA is clustered
   by the mean of all its variables, with a warning. Before, a PCA was computed and
   stored in the data. Compute a PCA first to cluster by it.
+- The default tooltip of `histogram` and `histograms` also shows the count of a bar.
 
 ### Fixed
 
@@ -21,6 +27,10 @@ change. Versions absent from the list were never released.
   is the same.
 - Gene IDs of an `Atlas` that contain a colon (`GeneID:54094`, `chr1:100-200`)
   can be plotted, and no longer break the plots that rank genes.
+- Tooltips accept the names a plot computes, such as `..count..`, in every plot
+  that checks its tooltips (#88).
+- `histogram` and `histograms` use the `tooltips` they are given, including
+  `"none"`. The bars always showed the default ones.
 
 ## [1.1.1] - 2026-12-26
 

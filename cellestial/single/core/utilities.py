@@ -178,6 +178,7 @@ def _distribution(
     # Resolve tooltips before the unpivot so tooltip fields reach both the frame
     # and the unpivot index; otherwise the unpivot drops tooltip-only columns.
     # for a single key the `variable` column just repeats the key name, so drop it
+    default_tooltips = tooltips is None
     tooltip_defaults = [value_column] if len(keys) == 1 else [variable_column, value_column]
     tooltips = _resolve_tooltips(
         tooltips,
@@ -301,6 +302,7 @@ def _distribution(
     elif geom == "histogram":
         # histogram puts the value on the x-axis; grouping rides `fill` (from
         # mapping), not the x-axis, so `group_by` only filters rows here.
+        # There are no points to carry the tooltips, so the bars do.
         dst += geom_histogram(
             mapping=aes(
                 x=value_column,
@@ -308,7 +310,7 @@ def _distribution(
             ),
             fill=geom_fill,
             color=geom_color,
-            tooltips=geom_tooltips,
+            tooltips=[*geom_tooltips, "..count.."] if default_tooltips else tooltips,
             **geom_kwargs,
         )
 
