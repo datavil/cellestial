@@ -7,6 +7,19 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Changed
+
+- The default tooltip of `histogram` and `histograms` also shows the count of a bar.
+
+### Fixed
+
+- Tooltips accept the names a plot computes, such as `..count..`, in every plot
+  that checks its tooltips (#88).
+- `histogram` and `histograms` use the `tooltips` they are given, including
+  `"none"`. The bars always showed the default ones.
+
 ## [1.1.1] - 2026-12-26
 
 Group titles and a cleaner layout for `annotated_heatmap`, fixes for marker genes

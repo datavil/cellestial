@@ -383,6 +383,9 @@ def _build_tooltips(
 
 _TOOLTIP_LINE_RE = re.compile(r"@(?:\{([^}]+)\}|([\w.\-^]+))")
 
+# Names the plot computes from the data, e.g. `..count..`.
+_COMPUTED_NAME_RE = re.compile(r"\.\.\w+\.\.")
+
 
 def _tooltip_fields(spec: FeatureSpec) -> list[str]:
     """
@@ -409,14 +412,23 @@ def _validate_tooltips(
     tooltips: Sequence[str] | FeatureSpec | Literal["none"] | None,
     frame: pl.DataFrame,
 ) -> None:
-    """Raise KeyNotFoundError if any tooltip field is not a column in `frame`."""
+    """
+    Raise KeyNotFoundError if any tooltip field is not a column in `frame`.
+
+    Notes
+    -----
+    Names between double dots, e.g. `..count..`, are computed while the plot is
+    drawn, so they are never columns and pass the check.
+    """
     if isinstance(tooltips, FeatureSpec):
         fields = _tooltip_fields(tooltips)
     elif isinstance(tooltips, Sequence) and not isinstance(tooltips, str):
         fields = list(tooltips)
     else:
         return
-    missing = [f for f in fields if f not in frame.columns]
+    missing = [
+        f for f in fields if f not in frame.columns and not _COMPUTED_NAME_RE.fullmatch(str(f))
+    ]
     if missing:
         msg = f"Tooltip fields not in data: {missing}."
         hint = _did_you_mean(missing, frame.columns)

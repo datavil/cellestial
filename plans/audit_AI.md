@@ -398,3 +398,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `annotated_heatmap` default track thickness, track title size and transposed tree, `_annotation_scale` without categories | Claude Opus 5.5 |  |
 | `annotated_heatmap` (`group_titles`) | Claude Opus 5.5 |  |
 | `_extract_rank_genes_groups` (skips ranked genes the data lacks) | Claude Opus 5.5 |  |
+| `_validate_tooltips` (computed names such as `..count..`), `histogram` (given tooltips reach the bars, default shows the count) | Claude Opus 5.6 |  |
