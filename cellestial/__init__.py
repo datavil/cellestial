@@ -50,6 +50,7 @@ from cellestial.single import (
 )
 from cellestial.spatial import spatial, spatials
 from cellestial.util import (
+    category_colors,
     get_figure,
     get_figures,
     get_mapping,
@@ -92,6 +93,7 @@ __all__ = [
     "boxplots",
     "bracket",
     "build_frame",
+    "category_colors",
     "cluster_outlines",
     "datasets",
     "dimensional",

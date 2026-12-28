@@ -16,7 +16,7 @@ import warnings
 from collections.abc import Iterable, Sequence, Sized
 from difflib import get_close_matches
 from math import ceil, floor, isfinite, log10
-from numbers import Real
+from numbers import Integral, Real
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeGuard, cast, overload
 
@@ -690,6 +690,58 @@ _CATEGORY_COLORS = [
 ]
 
 
+def category_colors(n: int) -> list[str]:
+    """
+    Return the default colors of `n` groups, in the order of the groups.
+
+    Parameters
+    ----------
+    n : int
+        Number of groups, counting the ones that are not plotted.
+
+    Returns
+    -------
+    list[str]
+        Hex colors, one per group. After 90 groups the colors start over.
+
+    Raises
+    ------
+    InvalidArgumentTypeError
+        If `n` is not an integer.
+    InvalidArgumentError
+        If `n` is negative.
+
+    Notes
+    -----
+    The color of a group depends only on its position among all groups of the column.
+    Groups that are filtered out keep their position, so the others keep their colors:
+    look a color up by the position among all groups, not among the plotted ones.
+
+    `violin`, `boxplot`, `histogram`, `ridge` and `highest_expressed_genes` have other
+    default colors, and so do the annotation tracks of `annotated_heatmap` that do not
+    show its groups.
+
+    Examples
+    --------
+    .. jupyter-execute::
+
+        import cellestial as cl
+
+        groups = ["B cell", "Monocyte", "T cell"]
+        dict(zip(groups, cl.category_colors(len(groups))))
+    """
+    if isinstance(n, bool) or not isinstance(n, Integral):
+        msg = (
+            f"`n` must be an integer, the number of groups, but received {n!r} "
+            f"({type(n).__name__}). For a list of groups, pass its length: `len(groups)`."
+        )
+        raise InvalidArgumentTypeError(msg)
+    if n < 0:
+        msg = f"`n` must be 0 or more, the number of groups, but received {n}."
+        raise InvalidArgumentError(msg)
+    return [_CATEGORY_COLORS[position % len(_CATEGORY_COLORS)] for position in range(n)]
+
+
 def _categorical_scale(
     series: pl.Series, aesthetic: Literal["color", "fill"], **scale_kwargs: Any
 ) -> FeatureSpec:
@@ -710,7 +762,8 @@ def _categorical_scale(
         if isinstance(series.dtype, pl.Enum)
         else range(len(present))
     )
-    values = [_CATEGORY_COLORS[position % len(_CATEGORY_COLORS)] for position in positions]
+    colors = category_colors(max(positions, default=-1) + 1)
+    values = [colors[position] for position in positions]
     if len(set(values)) < len(values):
         message = (
             f"`{series.name}` has more categories ({len(values)} plotted) than the default "

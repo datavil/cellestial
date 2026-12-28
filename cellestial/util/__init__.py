@@ -34,9 +34,11 @@ from cellestial.util.utilities import (  # noqa: F401
     _validate_aesthetic_columns,
     _validate_tooltips,
     _warn,
+    category_colors,
 )
 
 __all__ = [
+    "category_colors",
     "get_figure",
     "get_figures",
     "get_mapping",

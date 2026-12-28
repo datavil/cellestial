@@ -9,6 +9,11 @@ change. Versions absent from the list were never released.
 
 ## [Unreleased]
 
+### Added
+
+- `category_colors(n)` returns the default colors of `n` groups in the order the plots
+  use them, for a legend or table beside a plot (#92).
+
 ### Changed
 
 - The default tooltip of `histogram` and `histograms` also shows the count of a bar.
