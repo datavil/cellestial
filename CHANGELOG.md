@@ -7,6 +7,16 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Added
+
+- `volcano`, `volcanos` and `markers` take a polars DataFrame of differential
+  expression results in place of the data, such as the tables of cytoplex or
+  PyDESeq2 (#90). `variable_column`, `logfoldchange_column`, `pvalue_column`,
+  `score_column` and `group_column` (new in `volcano` and `volcanos`) name its
+  columns. `group` can be left out of `volcano` for a table of one comparison.
+
 ## [1.1.1] - 2026-12-26
 
 Group titles and a cleaner layout for `annotated_heatmap`, fixes for marker genes

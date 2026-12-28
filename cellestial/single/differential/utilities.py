@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__lazy_modules__ = ["anndata", "numpy"]
+__lazy_modules__ = ["anndata", "mudata", "numpy"]
 
 from difflib import get_close_matches
 from typing import TYPE_CHECKING
@@ -8,15 +8,19 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 from anndata import AnnData
+from mudata import MuData
 
 from cellestial.util.errors import (
     EmptySelectionError,
     InvalidArgumentError,
+    InvalidArgumentTypeError,
     KeyNotFoundError,
     UnknownParameterError,
+    UnsupportedDataTypeError,
     _ranking_not_found_message,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _warn
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -48,9 +52,172 @@ def _resolve_pvalue_column(pvalue_column: str | None, *, use_adjusted_pvalue: bo
     return "pvalue_adj" if use_adjusted_pvalue else "pvalue"
 
 
+# The column of groups when `group_column` is left at its default.
+_GROUP_COLUMN = "group"
+
+
+def _unsupported_results_type(received: object) -> UnsupportedDataTypeError:
+    """Build the error for data that is no ranking, saying how to turn other tables into one."""
+    error = _unsupported_data_type(received, AnnData, MuData, "Atlas", "polars DataFrame")
+    module = type(received).__module__.partition(".")[0]
+    if isinstance(received, pl.LazyFrame):
+        return UnsupportedDataTypeError(f"{error} Call `.collect()` on it first.")
+    if module == "pandas":
+        return UnsupportedDataTypeError(
+            f"{error} Convert it with `polars.from_pandas(table.reset_index())`, "
+            "which keeps the gene names of the index as a column."
+        )
+    return error
+
+
+def _reject_table_arguments(**arguments: object) -> None:
+    """Raise when an argument that chooses or computes a ranking comes with a table of results."""
+    given = [name for name, value in arguments.items() if value is not None]
+    if given:
+        names = ", ".join(f"`{name}`" for name in given)
+        hint = (
+            " Name the table's column of groups as `group_column`." if "group_by" in given else ""
+        )
+        msg = (
+            f"{names} cannot be used with a table of results, which is already computed. "
+            f"Leave out {names}.{hint}"
+        )
+        raise InvalidArgumentError(msg)
+
+
+def _resolve_table_columns(
+    table: DataFrame, columns: dict[str, tuple[str | None, str]]
+) -> dict[str, str]:
+    """
+    Return the column of a table of results that each parameter names.
+
+    Parameters
+    ----------
+    table : DataFrame
+        The table of results.
+    columns : dict[str, tuple[str | None, str]]
+        The value of each parameter and the column it defaults to.
+
+    Returns
+    -------
+    dict[str, str]
+        The column of each parameter.
+
+    Raises
+    ------
+    EmptySelectionError
+        If the table has no rows.
+    KeyNotFoundError
+        If a column is not in the table. All missing ones are named at once.
+    """
+    if table.is_empty():
+        msg = "The table of results has no rows, so there is nothing to plot. Check its filters."
+        raise EmptySelectionError(msg)
+    resolved = {
+        parameter: default if given is None else given
+        for parameter, (given, default) in columns.items()
+    }
+    missing = {
+        parameter: column for parameter, column in resolved.items() if column not in table.columns
+    }
+    if missing:
+        described = ", ".join(f"{column!r} (`{name}`)" for name, column in missing.items())
+        # Only a name the caller typed can be a typo.
+        hints = [
+            f"For {column!r}{_close_match_hint(column, table.columns)}"
+            for name, column in missing.items()
+            if columns[name][0] is not None and _close_match_hint(column, table.columns) != "."
+        ]
+        msg = (
+            f"The table has no column {described}. {' '.join([*hints, ''])}"
+            f"Available columns: {table.columns}. Name the right columns with "
+            f"{', '.join(f'`{name}`' for name in missing)}."
+        )
+        raise KeyNotFoundError(msg)
+    return resolved
+
+
+def _table_groups(table: DataFrame, group_column: str, variable_column: str) -> list[str] | None:
+    """
+    List the groups of a table of results in order of appearance.
+
+    Notes
+    -----
+    Returns `None` for a table without a column of groups, which holds one
+    comparison. Only the default `group_column` may be absent.
+    """
+    if group_column not in table.columns:
+        if group_column != _GROUP_COLUMN:
+            msg = (
+                f"The table has no column {group_column!r} (`group_column`)"
+                f"{_close_match_hint(group_column, table.columns)} "
+                f"Available columns: {table.columns}. Name the column of groups as "
+                "`group_column`, or leave it out for a table of one comparison."
+            )
+            raise KeyNotFoundError(msg)
+        if table[variable_column].drop_nulls().is_duplicated().any():
+            _warn(
+                f"The table has no column {group_column!r}, so it is drawn as one comparison, "
+                f"but names in {variable_column!r} repeat. If it holds several comparisons, "
+                "name the column that tells them apart as `group_column`."
+            )
+        return None
+    groups = table[group_column].drop_nulls().cast(pl.String).unique(maintain_order=True).to_list()
+    if not groups:
+        msg = (
+            f"The column {group_column!r} (`group_column`) of the table holds only nulls, so "
+            "there is no group to plot. Fill in the groups, or drop the column if the table "
+            "holds one comparison."
+        )
+        raise EmptySelectionError(msg)
+    return groups
+
+
+def _check_table_groups(
+    requested: Sequence[str], available: list[str] | None, *, parameter: str, group_column: str
+) -> None:
+    """Raise when a requested group is not in a table of results."""
+    if available is None:
+        msg = (
+            f"`{parameter}` was passed, but the table has no column {group_column!r} to find it "
+            f"in. Name the column of groups as `group_column`, or leave out `{parameter}` for a "
+            "table of one comparison."
+        )
+        raise InvalidArgumentError(msg)
+    unknown = [group for group in requested if group not in available]
+    if unknown:
+        hint = _close_match_hint(unknown[0], available)
+        msg = (
+            f"Groups {unknown!r} not found in the column {group_column!r} of the table{hint} "
+            f"Available groups: {available}. Pass `{parameter}` from that list."
+        )
+        raise KeyNotFoundError(msg)
+
+
+def _table_numbers(table: DataFrame, column: str, parameter: str) -> pl.Expr:
+    """Select a column of numbers from a table of results, or raise if it holds something else."""
+    dtype = table.schema[column]
+    # A column of nulls alone has no type of its own.
+    if not dtype.is_numeric() and dtype != pl.Null:
+        msg = (
+            f"The column {column!r} (`{parameter}`) of the table must hold numbers, but holds "
+            f"{dtype}. Name another column as `{parameter}`, or convert it. If a CSV file marks "
+            "missing values as NA, read it with `polars.read_csv(path, null_values='NA')`."
+        )
+        raise InvalidArgumentTypeError(msg)
+    return pl.col(column).cast(pl.Float64)
+
+
+def _select_table_group(table: DataFrame, group: str | None, group_column: str) -> DataFrame:
+    """Return the rows of one group of a table of results, or every row when `group` is None."""
+    if group is None:
+        return table
+    return table.filter(pl.col(group_column).cast(pl.String) == group)
+
+
 def _build_volcano_frame(
-    data: AnnData,
-    group: str,
+    data: AnnData | DataFrame,
+    group: str | None,
     *,
     group_by: str | None = None,
     ranking_key: str = "rank_genes_groups",
@@ -67,17 +234,20 @@ def _build_volcano_frame(
     nonsignificant_label: str = "ns",
     rank_genes_kwargs: dict | None = None,
     min_fraction_expressed: float | None = None,
+    group_column: str = _GROUP_COLUMN,
 ) -> DataFrame:
     """
     Build a volcano-plot-ready frame.
 
     Parameters
     ----------
-    data : AnnData
+    data : AnnData | DataFrame
         The single-cell data object holding a precomputed differential
-        expression ranking.
-    group : str
-        The group name to extract results for.
+        expression ranking, or a table of results. The columns of a table are
+        read by the names the output has.
+    group : str | None
+        The group name to extract results for. `None` is accepted for a table
+        of one comparison.
     group_by : str | None, default=None
         Observation column to group by. When provided, the ranking is
         (re)computed if it is missing or was computed with a different
@@ -116,6 +286,8 @@ def _build_volcano_frame(
         Drop features detected in fewer than this fraction of `group`'s cells.
         Reads the detection rates stored with the ranking; when `group_by`
         triggers a (re)compute, they are recorded. `None` keeps every feature.
+    group_column : str, default='group'
+        The column of a table that holds the groups.
 
     Returns
     -------
@@ -129,7 +301,10 @@ def _build_volcano_frame(
         If `group_by`, the ranking, `group`, the fields a volcano needs, or the detection
         rates `min_fraction_expressed` needs are missing.
     InvalidArgumentError
-        If `min_fraction_expressed` is set and feature names are not unique.
+        If `min_fraction_expressed` is set and feature names are not unique, `group` is
+        omitted for a table of several groups, or p-values of a table are outside [0, 1].
+    InvalidArgumentTypeError
+        If the fold changes or p-values of a table are not numbers.
 
     Notes
     -----
@@ -240,8 +415,34 @@ def _build_volcano_frame(
                 raise InvalidArgumentError(msg)
             detection_rates = detection_rates.reindex(frame[variable_column].to_list())
             frame = frame.filter(pl.Series(detection_rates.to_numpy() >= min_fraction_expressed))
+    elif isinstance(data, pl.DataFrame):
+        available = _table_groups(data, group_column, variable_column)
+        if group is not None:
+            _check_table_groups([group], available, parameter="group", group_column=group_column)
+        elif available is not None:
+            if len(available) > 1:
+                msg = (
+                    f"The table holds {len(available)} groups in its column {group_column!r}, "
+                    f"but a volcano plot shows one. Pass one of them as `group`: {available}."
+                )
+                raise InvalidArgumentError(msg)
+            group = available[0]
+        frame = _select_table_group(data, group, group_column).select(
+            pl.col(variable_column).cast(pl.String),
+            _table_numbers(data, logfoldchange_column, "logfoldchange_column"),
+            _table_numbers(data, pvalue_column, "pvalue_column"),
+        )
+        # A column of scores or of -log10 p-values would draw a wrong plot without a word.
+        pvalues = frame[pvalue_column].fill_nan(None).drop_nulls()
+        if not pvalues.is_between(0, 1).all():
+            msg = (
+                f"The column {pvalue_column!r} (`pvalue_column`) of the table must hold p-values "
+                f"between 0 and 1, but ranges from {pvalues.min()} to {pvalues.max()}. "
+                "Name the column of untransformed p-values as `pvalue_column`."
+            )
+            raise InvalidArgumentError(msg)
     else:
-        raise _unsupported_data_type(data, AnnData)
+        raise _unsupported_results_type(data)
 
     frame = frame.filter(
         pl.col(logfoldchange_column).is_not_null()
@@ -282,7 +483,7 @@ def _build_volcano_frame(
 
 
 def _build_markers_frame(
-    data: AnnData,
+    data: AnnData | DataFrame,
     *,
     ranking_key: str,
     n_genes: int,
@@ -291,14 +492,16 @@ def _build_markers_frame(
     score_column: str,
     rank_column: str,
     group_column: str,
-) -> tuple[DataFrame, list[str], str]:
+) -> tuple[DataFrame, Sequence[str | None], str | None]:
     """
     Build a long-form frame of the top-N ranked genes and scores per group.
 
     Parameters
     ----------
-    data : AnnData
-        Source object that already holds a precomputed ranking result.
+    data : AnnData | DataFrame
+        Source object that already holds a precomputed ranking result, or a
+        table of results. The columns of a table are read by the names the
+        output has.
     ranking_key : str
         The key under which the precomputed ranking is stored on `data`.
     n_genes : int
@@ -319,10 +522,12 @@ def _build_markers_frame(
     -------
     frame : DataFrame
         Long-form polars DataFrame with one row per (group, gene).
-    selected : list[str]
-        The selected group labels, in plotting order.
-    group_by : str
-        The categorical key used when the ranking was computed.
+    selected : Sequence[str | None]
+        The selected group labels, in plotting order. `[None]` for a table of
+        one comparison, which names no group.
+    group_by : str | None
+        The categorical key used when the ranking was computed. `None` for a
+        table, which does not record it.
 
     Raises
     ------
@@ -342,6 +547,9 @@ def _build_markers_frame(
     group from a precomputed ranking. Unlike the heatmap extractor, genes
     are kept per group with no cross-group de-duplication, since each group
     is drawn in its own panel.
+
+    The genes of a table are ranked by score here, since a table can come in
+    any order, and a group with fewer than `n_genes` genes shows them all.
     """
     if n_genes < 1:
         msg = f"`n_genes` must be >= 1, got {n_genes}. Pass a positive integer."
@@ -430,4 +638,32 @@ def _build_markers_frame(
 
         return frame, list(selected), str(stored_group_by)
 
-    raise _unsupported_data_type(data, AnnData)
+    if isinstance(data, pl.DataFrame):
+        available = _table_groups(data, group_column, variable_column)
+        if groups is not None:
+            if not groups:
+                msg = (
+                    "`groups` is empty, so there is nothing to plot. "
+                    f"Pass None for all groups or pick from {available!r}."
+                )
+                raise EmptySelectionError(msg)
+            _check_table_groups(groups, available, parameter="groups", group_column=group_column)
+        panels = list(groups) if groups is not None else available or [None]
+        score = _table_numbers(data, score_column, "score_column")
+        frame = pl.concat(
+            _select_table_group(data, group, group_column)
+            .select(pl.col(variable_column).cast(pl.String), score)
+            .filter(pl.col(score_column).is_finite())
+            .sort(score_column, descending=True, maintain_order=True)
+            .head(n_genes)
+            .select(
+                pl.lit(group, dtype=pl.String).alias(group_column),
+                pl.int_range(pl.len(), dtype=pl.Int64).alias(rank_column),
+                variable_column,
+                pl.col(score_column).round(4),
+            )
+            for group in panels
+        )
+        return frame, panels, None
+
+    raise _unsupported_results_type(data)
