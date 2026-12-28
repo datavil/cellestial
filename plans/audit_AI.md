@@ -402,3 +402,5 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `_cluster_groups`, `_dendrogram_info` (scipy instead of scanpy), `_AtlasContainer.dendrogram` | Claude Opus 5.6 |  |
 | `_validate_tooltips` (computed names such as `..count..`), `histogram` (given tooltips reach the bars, default shows the count) | Claude Opus 5.6 |  |
 | `category_colors` (new), `_categorical_scale` takes its colors from it | Claude Opus 5.6 |  |
+| `volcano`, `volcanos`, `markers`, `_build_volcano_frame`, `_build_markers_frame` (table of results as `data`) | Claude Opus 5.6 |  |
+| `_resolve_table_columns`, `_check_distinct_columns`, `_table_groups`, `_check_table_groups`, `_table_numbers`, `_select_table_group`, `_reject_table_arguments`, `_unsupported_results_type` | Claude Opus 5.6 |  |

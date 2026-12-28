@@ -13,6 +13,11 @@ change. Versions absent from the list were never released.
 
 - `category_colors(n)` returns the default colors of `n` groups in the order the plots
   use them, for a legend or table beside a plot (#92).
+- `volcano`, `volcanos` and `markers` take a polars DataFrame of differential
+  expression results in place of the data, such as the tables of cytoplex or
+  PyDESeq2 (#90). `variable_column`, `logfoldchange_column`, `pvalue_column`,
+  `score_column` and `group_column` (new in `volcano` and `volcanos`) name its
+  columns. `group` can be left out of `volcano` for a table of one comparison.
 
 ### Changed
 
