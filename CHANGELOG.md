@@ -7,6 +7,13 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Fixed
+
+- Gene IDs of an `Atlas` that contain a colon (`GeneID:54094`, `chr1:100-200`)
+  can be plotted, and no longer break the plots that rank genes.
+
 ## [1.1.1] - 2026-12-26
 
 Group titles and a cleaner layout for `annotated_heatmap`, fixes for marker genes

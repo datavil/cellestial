@@ -457,6 +457,29 @@ def test_ranking_names_genes_by_unique_symbol(small_source, tmp_path):
     cl.build_frame(plan, axis=0, variable_keys=names)
 
 
+@pytest.mark.parametrize("identifier", ["GeneID:54094", "chr1:100-200"])
+def test_gene_id_with_a_colon(tmp_path, identifier):
+    """Only the first colon of `layer:gene_id` separates, so the ID stays whole."""
+    names = [identifier, *(f"G{index}" for index in range(2, 21))]
+    source = AnnData(
+        np.random.default_rng(0).poisson(2, (60, 20)).astype(np.float32),
+        obs=pd.DataFrame(
+            {"group": pd.Categorical(["a", "b"] * 30)}, index=[f"c{index}" for index in range(60)]
+        ),
+        var=pd.DataFrame(index=names),
+    )
+    source.X[::2, 0] += 20
+    source.write_h5ad(tmp_path / "colon.h5ad")
+    plan = cytoplex.scan(tmp_path / "colon.h5ad").with_default_layer("counts")
+
+    frame = cl.build_frame(plan, variable_keys=identifier)
+    assert frame[identifier].to_list() == source.X[:, 0].tolist()
+    assert cl.marker_genes(plan, group_by="group", groups=["a"], n_genes=1) == [identifier]
+    for options in ({"markers": True, "n_genes": 3}, {"keys": [identifier, "G2"]}):
+        plot = cl.dotplot(plan, group_by="group", **options)
+        assert identifier in plot.data["variable"].cast(pl.String).to_list()
+
+
 def test_group_too_small_to_rank(small):
     with pytest.raises(InvalidArgumentError, match="only one cell"):
         cl.markers(small, group_by="group")

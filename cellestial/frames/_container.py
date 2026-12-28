@@ -580,11 +580,11 @@ class _AtlasContainer(_Container):
     def _variables(self) -> pl.DataFrame:
         """Return the gene IDs and symbols (`id`, `symbol`) the plan can read, from its schema."""
         if self._variable_table is None:
-            # Features are named `layer:gene_id`; neither part can contain a colon.
+            # Features are named `layer:gene_id`, where a gene ID can contain colons itself.
             self._variable_table = (
                 self._names.readable(self._data)
                 .filter(pl.col("kind").is_in(["gene", "feature"]))
-                .select(pl.col("name").str.split(":").list.last().alias("id"), "symbol")
+                .select(pl.col("name").str.replace("^[^:]*:", "").alias("id"), "symbol")
                 .unique("id", keep="first", maintain_order=True)
             )
         return self._variable_table
