@@ -7,7 +7,10 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
-## [Unreleased]
+## [1.1.2] - 2026-12-28
+
+Volcano and marker plots from a table of results, dendrograms without scanpy, and
+fixes for gene IDs with colons and histogram tooltips.
 
 ### Added
 
@@ -29,7 +32,7 @@ change. Versions absent from the list were never released.
 ### Fixed
 
 - `dendrogram=True` no longer needs scanpy, which is not a dependency. The result
-  is the same.
+  is the same, except for data without a PCA (see Changed).
 - Gene IDs of an `Atlas` that contain a colon (`GeneID:54094`, `chr1:100-200`)
   can be plotted, and no longer break the plots that rank genes.
 - Tooltips accept the names a plot computes, such as `..count..`, in every plot
