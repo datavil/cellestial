@@ -399,3 +399,4 @@ Modified functions require only a line-by-line check. Repeated modifications are
 | `annotated_heatmap` (`group_titles`) | Claude Opus 5.5 |  |
 | `_extract_rank_genes_groups` (skips ranked genes the data lacks) | Claude Opus 5.5 |  |
 | `_AtlasContainer._variables` (gene IDs with colons) | Claude Opus 5.6 |  |
+| `_cluster_groups`, `_dendrogram_info` (scipy instead of scanpy), `_AtlasContainer.dendrogram` | Claude Opus 5.6 |  |

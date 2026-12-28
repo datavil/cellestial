@@ -796,7 +796,7 @@ class _AtlasContainer(_Container):
                 "`data.with_embedding('X_pca', values)`, or set `dendrogram=False`."
             )
             raise KeyNotFoundError(msg)
-        import scanpy as sc
+        from cellestial.util.dendrogram import _cluster_groups
 
         _, groups, *components = self.read_observations(
             [group_by], [("X_pca", index) for index in range(widths["X_pca"])]
@@ -806,18 +806,13 @@ class _AtlasContainer(_Container):
         if not isinstance(labels.dtype, pl.Enum):
             order = labels.unique().sort().cast(pl.String).to_list()
             labels = labels.cast(pl.String).cast(pl.Enum(order))
-        if labels.n_unique() < 2:
-            msg = (
-                f"A dendrogram needs at least two groups, but `{group_by}` has "
-                f"{labels.n_unique()} with cells. Set `dendrogram=False`."
-            )
-            raise InvalidArgumentError(msg)
-        observations = pd.DataFrame({group_by: labels.to_pandas().cat.remove_unused_categories()})
-        observations.index = observations.index.astype(str)
-        holder = AnnData(obs=observations)
-        holder.obsm["X_pca"] = pl.DataFrame(components).filter(present).to_numpy()
-        sc.tl.dendrogram(holder, groupby=group_by, use_rep="X_pca")
-        return holder
+        clustering = _cluster_groups(
+            pl.DataFrame(components).filter(present).to_numpy(),
+            labels.to_pandas().cat.remove_unused_categories(),
+            group_by=group_by,
+            representation="X_pca",
+        )
+        return AnnData(uns={f"dendrogram_{group_by}": clustering})
 
     def pca_variance_ratio(self, use_key: str) -> NDArray:
         """
