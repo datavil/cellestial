@@ -1,5 +1,5 @@
 import pytest
-from ggrust import aes, geom_vline
+from ggrust import aes, geom_vline, layer_tooltips
 from ggrust.plot.core import PlotSpec
 from ggrust.plot.subplots import SupPlotsSpec
 
@@ -376,6 +376,34 @@ def test_histograms_materialize_shared_columns_and_grid_options(adata, group_key
         assert panel["layers"][0]["geom"] == "histogram"
         assert panel["layers"][0]["bins"] == 12
         assert any(layer["geom"] == "vline" for layer in panel["layers"])
+
+
+def _bar_tooltips(plot) -> object:
+    """Return the tooltips of the bars of a histogram."""
+    return plot.as_dict()["layers"][0]["tooltips"]
+
+
+def test_histogram_shows_the_count_by_default(adata, group_key):
+    """The default tooltip carries the count, with and without groups."""
+    plain = cl.histogram(adata, "CD14")
+    grouped = cl.histogram(adata, "CD14", fill=group_key)
+    assert _bar_tooltips(plain)["variables"] == ["CD14", "..count.."]
+    assert _bar_tooltips(grouped)["variables"] == [group_key, "CD14", "..count.."]
+
+
+def test_histogram_uses_the_given_tooltips(adata, group_key):
+    """The bars carry the tooltips of the user, computed names included."""
+    says = layer_tooltips([group_key]).line("Cells|@..count..")
+    plot = cl.histogram(adata, "CD14", group_by=group_key, fill=group_key, tooltips=says)
+    assert _bar_tooltips(plot) == says.as_dict()
+    grid = cl.histograms(adata, ["CD14", "MS4A1"], fill=group_key, tooltips=says)
+    for panel in grid.as_dict()["figures"]:
+        assert panel["layers"][0]["tooltips"] == says.as_dict()
+    assert _bar_tooltips(cl.histogram(adata, "CD14", tooltips="none")) == "none"
+    listed = cl.histogram(adata, "CD14", tooltips=["..count.."])
+    assert _bar_tooltips(listed)["variables"] == ["..count.."]
+    with pytest.raises(KeyNotFoundError, match=f"Did you mean '{group_key}'"):
+        cl.histogram(adata, "CD14", fill=group_key, tooltips=[group_key[:-1]])
 
 
 def test_histogram_validation_paths(adata):

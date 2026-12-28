@@ -26,9 +26,14 @@ from mudata import MuData
 
 from cellestial.frames._container import _AtlasContainer
 from cellestial.single.differential.utilities import (
+    _GROUP_COLUMN,
     _build_volcano_frame,
+    _check_distinct_columns,
     _reject_renamed_ranking_key,
+    _reject_table_arguments,
     _resolve_pvalue_column,
+    _resolve_table_columns,
+    _unsupported_results_type,
 )
 from cellestial.themes import _THEME_SCATTER_BASE
 from cellestial.util.errors import (
@@ -36,7 +41,6 @@ from cellestial.util.errors import (
     InvalidArgumentError,
     InvalidArgumentTypeError,
     _plural_type_message,
-    _unsupported_data_type,
 )
 from cellestial.util.utilities import (
     _is_atlas,
@@ -53,8 +57,8 @@ if TYPE_CHECKING:
 
 
 def volcano(
-    data: AnnData | MuData | Atlas,
-    group: str,
+    data: AnnData | MuData | Atlas | pl.DataFrame,
+    group: str | None = None,
     *,
     modality: str | None = None,
     group_by: str | None = None,
@@ -79,9 +83,10 @@ def volcano(
     segment_size: float = 0.4,
     label_kwargs: dict | None = None,
     nonsignificant_subsample: int | None = 2000,
-    variable_column: str = "variable",
-    logfoldchange_column: str = "logfoldchange",
+    variable_column: str | None = None,
+    logfoldchange_column: str | None = None,
     pvalue_column: str | None = None,
+    group_column: str = "group",
     negative_log_pvalue_column: str = "negative_log_pvalue",
     significance_column: str = "significance",
     up_label: str = "up",
@@ -98,12 +103,14 @@ def volcano(
 
     Parameters
     ----------
-    data : AnnData | MuData | Atlas
+    data : AnnData | MuData | Atlas | polars.DataFrame
         The single-cell data object holding a precomputed differential
-        expression ranking.
-    group : str
+        expression ranking, or a table of results with one row per gene (and
+        group). The `*_column` parameters name the columns of a table.
+    group : str | None, default=None
         Which level of `group_by` to plot the differential-expression
-        ranking for, e.g. "B Cells" vs the rest.
+        ranking for, e.g. "B Cells" vs the rest. Required, except for a table
+        of results that holds one comparison.
     modality : str | None, default=None
         Which modality's stored analysis results to use. Required for a
         multimodal object holding more than one modality, and not accepted
@@ -165,14 +172,23 @@ def volcano(
         cost since the non-significant cloud is heavily overplotted. Set to
         `None` to keep every non-significant point. Sampling is deterministic
         (`seed=42`).
-    variable_column : str, default='variable'
-        Output column name for the gene/feature names.
-    logfoldchange_column : str, default='logfoldchange'
-        Output column name for the log fold changes.
+    variable_column : str | None, default=None
+        Column of a table that holds the gene/feature names, 'name' by default.
+        For other data, the output column name, 'variable' by default.
+    logfoldchange_column : str | None, default=None
+        Column of a table that holds the log2 fold changes, 'log_fold_change'
+        by default. For other data, the output column name, 'logfoldchange' by
+        default.
     pvalue_column : str | None, default=None
-        Output column name for the p-values. Defaults to `pvalue_adj` when
-        `use_adjusted_pvalue` is True and `pvalue` otherwise, so the tooltip
-        names the quantity it shows.
+        Column of a table that holds the p-values, 'adjusted_p_value' by default
+        when `use_adjusted_pvalue` is True and 'p_value' otherwise. For a column
+        of raw p-values also pass `use_adjusted_pvalue=False`, which labels the
+        axis. For other data, the output column name, 'pvalue_adj' or 'pvalue'
+        by default.
+    group_column : str, default='group'
+        Column of a table that holds the groups. A table without a 'group'
+        column is one comparison. Only for a table; see `group_by` for other
+        data.
     negative_log_pvalue_column : str, default='negative_log_pvalue'
         Output column name for the `-log10(pvalue)` transform.
     significance_column : str, default='significance'
@@ -217,11 +233,19 @@ def volcano(
         If the requested differential-expression result or group is missing,
         the stored ranking lacks the fold changes or p-values a volcano needs,
         or `min_fraction_expressed` is set and no detection rates are stored.
+        Also if a table lacks a named column.
     InvalidArgumentError
         If `pvalue_threshold` or `min_fraction_expressed` is outside its
         accepted range, `logfoldchange_threshold`, `top_n` or
         `nonsignificant_subsample` is negative, or `min_fraction_expressed` is
-        set while feature names are not unique.
+        set while feature names are not unique. Also if `group` is omitted for
+        anything but a table of one comparison, an argument does not apply to
+        the type of `data`, two parameters name the same column of a table, or
+        p-values of a table are outside [0, 1].
+    InvalidArgumentTypeError
+        If the fold changes or p-values of a table are not numbers.
+    EmptySelectionError
+        If a table has no rows or no groups.
     ValueError
         If requested tooltip columns are not present in the volcano frame.
 
@@ -234,6 +258,12 @@ def volcano(
     Features with a p-value of 0 have an infinite `-log10(pvalue)`. They are
     kept and drawn at `1.05 * max + 1`, where `max` is the largest finite
     `-log10(pvalue)`, so their height marks "above the axis range", not a value.
+
+    A table of results from any test can be drawn by naming its columns. Rows
+    without a finite fold change or p-value (null or NaN) are left out, since
+    they have no place on the axes: DESeq2 reports no p-value for outliers, and
+    no adjusted one for genes with too few counts. To draw the latter as well,
+    use the raw p-values.
 
     When `group_by` is provided and the ranking under `ranking_key` is missing or was
     computed with different parameters, plot construction calls
@@ -264,14 +294,56 @@ def volcano(
             group="B Cells",
             group_by="cell_type_lvl1",
         )
+
+    A table of one comparison, here with the column names of PyDESeq2.
+
+    .. jupyter-execute::
+
+        import polars as pl
+
+        table = pl.DataFrame(
+            {
+                "gene": ["CD79A", "MS4A1", "ACTB", "LYZ"],
+                "log2FoldChange": [3.1, 2.4, 0.1, -2.8],
+                "padj": [1e-12, 1e-8, 0.7, 1e-10],
+            }
+        )
+
+        cl.volcano(
+            table,
+            variable_column="gene",
+            logfoldchange_column="log2FoldChange",
+            pvalue_column="padj",
+        )
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
-        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
+    if not isinstance(data, (AnnData, MuData, pl.DataFrame)) and not _is_atlas(data):
+        raise _unsupported_results_type(data)
     _reject_renamed_ranking_key(geom_kwargs, "volcano")
-    if not _is_atlas(data):
-        # Stored analysis results live inside a single modality.
-        data, group_by = _modality_source(data, modality, group_by)
+    if isinstance(data, pl.DataFrame):
+        _reject_table_arguments(
+            modality=modality,
+            group_by=group_by,
+            ranking_key=None if ranking_key == "rank_genes_groups" else ranking_key,
+            rank_genes_kwargs=rank_genes_kwargs,
+            min_fraction_expressed=min_fraction_expressed,
+        )
+    else:
+        if group is None:
+            msg = (
+                "`group` is missing, and only a table of one comparison can be drawn without it. "
+                "Pass the group to compare with the rest as `group`."
+            )
+            raise InvalidArgumentError(msg)
+        if group_column != _GROUP_COLUMN:
+            msg = (
+                f"`group_column={group_column!r}` names a column of a table of results, but "
+                f"`data` is not a table. To rank by a column, use `group_by={group_column!r}`."
+            )
+            raise InvalidArgumentError(msg)
+        if not _is_atlas(data):
+            # Stored analysis results live inside a single modality.
+            data, group_by = _modality_source(data, modality, group_by)
 
     # CHECK: thresholds and counts, before any ranking is computed
     if not 0 < pvalue_threshold <= 1:
@@ -302,8 +374,37 @@ def volcano(
         )
         raise InvalidArgumentError(msg)
 
-    # NAME: the p-value column after the values it holds
-    pvalue_column = _resolve_pvalue_column(pvalue_column, use_adjusted_pvalue=use_adjusted_pvalue)
+    # NAME: the columns, which a table already has
+    if isinstance(data, pl.DataFrame):
+        columns = _resolve_table_columns(
+            data,
+            {
+                "variable_column": (variable_column, "name"),
+                "logfoldchange_column": (logfoldchange_column, "log_fold_change"),
+                "pvalue_column": (
+                    pvalue_column,
+                    "adjusted_p_value" if use_adjusted_pvalue else "p_value",
+                ),
+            },
+        )
+        variable_column = columns["variable_column"]
+        logfoldchange_column = columns["logfoldchange_column"]
+        pvalue_column = columns["pvalue_column"]
+        _check_distinct_columns(
+            {
+                **columns,
+                "negative_log_pvalue_column": negative_log_pvalue_column,
+                "significance_column": significance_column,
+            }
+        )
+    else:
+        variable_column = "variable" if variable_column is None else variable_column
+        logfoldchange_column = (
+            "logfoldchange" if logfoldchange_column is None else logfoldchange_column
+        )
+        pvalue_column = _resolve_pvalue_column(
+            pvalue_column, use_adjusted_pvalue=use_adjusted_pvalue
+        )
 
     # COMPUTE: the ranking of an Atlas, which stores none
     if _is_atlas(data):
@@ -311,7 +412,7 @@ def volcano(
             group_by,
             modality=modality,
             ranking_key=ranking_key,
-            detection_rates_of=[group] if min_fraction_expressed is not None else (),
+            detection_rates_of=[group] if group and min_fraction_expressed is not None else (),
             options=rank_genes_kwargs,
         )
         group_by = None
@@ -335,6 +436,7 @@ def volcano(
         nonsignificant_label=nonsignificant_label,
         rank_genes_kwargs=rank_genes_kwargs,
         min_fraction_expressed=min_fraction_expressed,
+        group_column=group_column,
     )
     # CAP: rows where -log10(pvalue) underflowed to +inf (pvalue == 0)
     # Dropping them would silently hide the most significant features (and their labels).
@@ -486,7 +588,7 @@ def volcano(
 
 
 def volcanos(
-    data: AnnData | MuData | Atlas,
+    data: AnnData | MuData | Atlas | pl.DataFrame,
     groups: Sequence[str],
     *,
     modality: str | None = None,
@@ -512,9 +614,10 @@ def volcanos(
     segment_size: float = 0.4,
     label_kwargs: dict | None = None,
     nonsignificant_subsample: int | None = 2000,
-    variable_column: str = "variable",
-    logfoldchange_column: str = "logfoldchange",
+    variable_column: str | None = None,
+    logfoldchange_column: str | None = None,
     pvalue_column: str | None = None,
+    group_column: str = "group",
     negative_log_pvalue_column: str = "negative_log_pvalue",
     significance_column: str = "significance",
     up_label: str = "up",
@@ -546,12 +649,14 @@ def volcanos(
 
     Parameters
     ----------
-    data : AnnData | MuData | Atlas
+    data : AnnData | MuData | Atlas | polars.DataFrame
         The single-cell data object holding a precomputed differential
-        expression ranking.
+        expression ranking, or a table of results with one row per gene (and
+        group). The `*_column` parameters name the columns of a table.
     groups : Sequence[str]
-        Which levels of `group_by` to plot, one subplot per group. Each
-        shows that group's ranking, e.g. "B Cells" vs the rest.
+        Which levels of `group_by`, or groups of a table of results, to plot,
+        one subplot per group. Each shows that group's ranking, e.g. "B Cells"
+        vs the rest.
     modality : str | None, default=None
         Which modality's stored analysis results to use. Required for a
         multimodal object holding more than one modality, and not accepted
@@ -609,13 +714,23 @@ def volcanos(
         visible cost since the non-significant cloud is heavily overplotted. Set
         to `None` to keep every non-significant point. Sampling is deterministic
         (`seed=42`).
-    variable_column : str, default='variable'
-        Output column name for the gene/feature names.
-    logfoldchange_column : str, default='logfoldchange'
-        Output column name for the log fold changes.
+    variable_column : str | None, default=None
+        Column of a table that holds the gene/feature names, 'name' by default.
+        For other data, the output column name, 'variable' by default.
+    logfoldchange_column : str | None, default=None
+        Column of a table that holds the log2 fold changes, 'log_fold_change'
+        by default. For other data, the output column name, 'logfoldchange' by
+        default.
     pvalue_column : str | None, default=None
-        Output column name for the p-values. Defaults to `pvalue_adj` when
-        `use_adjusted_pvalue` is True and `pvalue` otherwise.
+        Column of a table that holds the p-values, 'adjusted_p_value' by default
+        when `use_adjusted_pvalue` is True and 'p_value' otherwise. For a column
+        of raw p-values also pass `use_adjusted_pvalue=False`, which labels the
+        axis. For other data, the output column name, 'pvalue_adj' or 'pvalue'
+        by default.
+    group_column : str, default='group'
+        Column of a table that holds the groups. A table without a 'group'
+        column is one comparison. Only for a table; see `group_by` for other
+        data.
     negative_log_pvalue_column : str, default='negative_log_pvalue'
         Output column name for the `-log10(pvalue)` transform.
     significance_column : str, default='significance'
@@ -684,7 +799,8 @@ def volcanos(
     -----
     Builds a volcano plot for each entry in `groups` (vs the rest) and
     arranges them in a grid via `gggrid`. All single-plot styling and
-    threshold options behave the same as in :func:`volcano`.
+    threshold options behave the same as in :func:`volcano`, and so do tables of
+    results, which need a column of groups here.
 
     When `group_by` is provided and the ranking under `ranking_key` is missing or was
     computed with different parameters, plot construction calls
@@ -771,6 +887,7 @@ def volcanos(
             variable_column=variable_column,
             logfoldchange_column=logfoldchange_column,
             pvalue_column=pvalue_column,
+            group_column=group_column,
             negative_log_pvalue_column=negative_log_pvalue_column,
             significance_column=significance_column,
             up_label=up_label,

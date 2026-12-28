@@ -146,7 +146,7 @@ def heatmap(
         Use 'tile' to enable tooltips.
     dendrogram : bool, default=False
         Whether to add a dendrogram for the `group_by` axis.
-        Uses `scanpy.tl.dendrogram` if not already computed.
+        Uses the precomputed dendrogram, computing one if not already present.
     aggregate : bool, default=False
         If False, plot one row per observation (i.e., cell).
         If True, aggregate values per group by mean so each row is a group.
@@ -246,9 +246,11 @@ def heatmap(
     Notes
     -----
     When `dendrogram=True` and the requested dendrogram is absent from
-    `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
-    result in `data.uns`. This mutates the input `AnnData`. Precompute the
-    dendrogram under `dendrogram_key` to avoid mutation during plotting.
+    `data.uns`, plot construction computes it and stores the result in
+    `data.uns`. This mutates the input `AnnData`. Precompute the dendrogram
+    under `dendrogram_key` to avoid mutation during plotting. The groups are
+    clustered by their mean PCA position, or by their mean expression when the
+    data has at most 50 variables or no PCA.
 
     An Atlas stores neither, so both are computed on each call: `markers` ranks
     the genes by `group_by`, which it then requires, and `dendrogram` clusters
@@ -781,9 +783,11 @@ def matrixplot(
     Equivalent to `heatmap` with `aggregate=True`.
 
     When `dendrogram=True` and the requested dendrogram is absent from
-    `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
-    result in `data.uns`. This mutates the input `AnnData`. Precompute the
-    dendrogram under `dendrogram_key` to avoid mutation during plotting.
+    `data.uns`, plot construction computes it and stores the result in
+    `data.uns`. This mutates the input `AnnData`. Precompute the dendrogram
+    under `dendrogram_key` to avoid mutation during plotting. The groups are
+    clustered by their mean PCA position, or by their mean expression when the
+    data has at most 50 variables or no PCA.
 
     An Atlas stores neither, so both are computed on each call: `markers` ranks
     the genes by `group_by`, which it then requires, and `dendrogram` clusters

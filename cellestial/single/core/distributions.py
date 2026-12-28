@@ -719,6 +719,9 @@ def histograms(
         Tooltips to show when hovering over the geom.
         Accepts Sequence[str] or result of `layer_tooltips()` for more complex tooltips.
         Use 'none' to disable tooltips.
+        By default the bars show their value and count, and their group when
+        `fill` or `color` splits them. Name the count `..count..` in tooltips
+        of your own.
     geom_fill : str | None, default=None
         Fill color for all bars in the histogram.
     geom_color : str | None, default=None

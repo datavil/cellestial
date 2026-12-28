@@ -27,12 +27,15 @@ from mudata import MuData
 
 from cellestial.single.differential.utilities import (
     _build_markers_frame,
+    _check_distinct_columns,
     _reject_renamed_ranking_key,
+    _reject_table_arguments,
+    _resolve_table_columns,
+    _unsupported_results_type,
 )
 from cellestial.util.errors import (
     InvalidArgumentError,
     InvalidArgumentTypeError,
-    _unsupported_data_type,
 )
 from cellestial.util.utilities import (
     _check_ranked_column,
@@ -46,7 +49,7 @@ if TYPE_CHECKING:
 
 
 def markers(
-    data: AnnData | MuData | Atlas,
+    data: AnnData | MuData | Atlas | pl.DataFrame,
     *,
     group_by: str | None = None,
     groups: Sequence[str] | None = None,
@@ -64,8 +67,8 @@ def markers(
     line_size: float = 0.4,
     line_alpha: float = 0.6,
     line_kwargs: dict | None = None,
-    variable_column: str = "variable",
-    score_column: str = "score",
+    variable_column: str | None = None,
+    score_column: str | None = None,
     rank_column: str = "rank",
     group_column: str = "group",
     interactive: bool = False,
@@ -91,16 +94,19 @@ def markers(
 
     Parameters
     ----------
-    data : AnnData | MuData | Atlas
+    data : AnnData | MuData | Atlas | polars.DataFrame
         The single-cell data object holding the precomputed differential
-        expression ranking, or an Atlas to rank.
+        expression ranking, an Atlas to rank, or a table of results with one
+        row per gene (and group). `variable_column`, `score_column` and
+        `group_column` name the columns of a table.
     group_by : str | None, default=None
         Observation column to rank the genes by. Required for an Atlas, which
         stores no ranking. With a stored ranking it can be omitted, and must be
         the column the ranking was computed for.
     groups : Sequence[str] | None, default=None
         Subset of groups to plot, one panel per group. `None` keeps all
-        groups in their stored order.
+        groups in their stored order. Leave it out for a table without a
+        column of groups, which is one comparison.
     modality : str | None, default=None
         Which modality's stored analysis results to use. Required for a
         multimodal object holding more than one modality, and not accepted
@@ -108,7 +114,8 @@ def markers(
     ranking_key : str, default='rank_genes_groups'
         The key under which the precomputed ranking is stored on `data`.
     n_genes : int, default=20
-        Number of top genes to show per panel.
+        Number of top genes to show per panel. A table may hold fewer, then all
+        are shown.
     mapping : FeatureSpec | None, default=None
         Additional aesthetic mappings, the result of `aes()`. Merged on top of
         the default `aes(x=rank, y=score, label=variable)`.
@@ -134,14 +141,17 @@ def markers(
         Alpha (opacity) of the dashed score-curve line.
     line_kwargs : dict | None, default=None
         Additional parameters passed to the score-curve `geom_path` layer.
-    variable_column : str, default='variable'
-        Output column name for the gene/feature names.
-    score_column : str, default='score'
-        Output column name for the ranking scores.
+    variable_column : str | None, default=None
+        Column of a table that holds the gene/feature names, 'name' by default.
+        For other data, the output column name, 'variable' by default.
+    score_column : str | None, default=None
+        Column of a table that holds the scores to rank by, 'statistic' by
+        default. For other data, the output column name, 'score' by default.
     rank_column : str, default='rank'
         Output column name for the per-group rank index (0-based).
     group_column : str, default='group'
-        Output column name for the group label.
+        Column of a table that holds the groups. A table without a 'group'
+        column is one comparison. For other data, the output column name.
     interactive : bool, default=False
         Whether to make the plot interactive.
     share_labels : bool, default=True
@@ -186,11 +196,16 @@ def markers(
     UnknownParameterError
         If `key` is passed (renamed to `ranking_key`).
     KeyNotFoundError
-        If the ranking result or a requested group is missing.
+        If the ranking result, a requested group or a named column of a table
+        is missing.
     EmptySelectionError
-        If `groups` is an empty sequence.
+        If `groups` is an empty sequence, or a table has no rows or no groups.
     InvalidArgumentError
-        If `ncol` is below 1.
+        If `ncol` is below 1, `groups` is passed for a table without a column of
+        groups, an argument that chooses a ranking is passed with a table, or two
+        parameters name the same column of a table.
+    InvalidArgumentTypeError
+        If the scores of a table are not numbers.
     ValueError
         If `n_genes` is out of range.
     TypeError
@@ -201,6 +216,11 @@ def markers(
     Builds one panel per group from a precomputed ranking, placing the top
     `n_genes` gene names as text at their `(rank, score)` position. Each
     panel is titled `"{group} vs. rest"`.
+
+    The genes of a table are ranked by score, highest first, whatever the order
+    of its rows. Rows without a finite score (null or NaN) are left out. A table
+    does not say what each group was compared with, so its panels are titled
+    with the group alone, and one comparison has no title.
 
     Examples
     --------
@@ -233,10 +253,26 @@ def markers(
             rank_color=True,
         )
 
+    A table of results.
+
+    .. jupyter-execute::
+
+        import polars as pl
+
+        table = pl.DataFrame(
+            {
+                "group": ["B", "B", "B", "T", "T", "T"],
+                "name": ["CD79A", "MS4A1", "CD74", "CD3D", "IL32", "LTB"],
+                "statistic": [21.5, 17.2, 15.9, 25.1, 20.3, 14.8],
+            }
+        )
+
+        cl.markers(table)
+
     """
     # HANDLE: Data types
-    if not isinstance(data, (AnnData, MuData)) and not _is_atlas(data):
-        raise _unsupported_data_type(data, AnnData, MuData, "Atlas")
+    if not isinstance(data, (AnnData, MuData, pl.DataFrame)) and not _is_atlas(data):
+        raise _unsupported_results_type(data)
     _reject_renamed_ranking_key(geom_kwargs, "markers")
     if groups is not None and (not isinstance(groups, Sequence) or isinstance(groups, str)):
         received = (
@@ -252,8 +288,31 @@ def markers(
         msg = f"`ncol` must be >= 1 or None, got {ncol}. Pass None to put every panel in one row."
         raise InvalidArgumentError(msg)
 
-    # Stored analysis results live inside a single modality.
-    results, local_group_by = _ranking_source(data, modality, group_by, ranking_key=ranking_key)
+    if isinstance(data, pl.DataFrame):
+        _reject_table_arguments(
+            modality=modality,
+            group_by=group_by,
+            ranking_key=None if ranking_key == "rank_genes_groups" else ranking_key,
+        )
+        columns = _resolve_table_columns(
+            data,
+            {
+                "variable_column": (variable_column, "name"),
+                "score_column": (score_column, "statistic"),
+            },
+        )
+        _check_distinct_columns(
+            {**columns, "rank_column": rank_column, "group_column": group_column}
+        )
+        variable_column, score_column = columns["variable_column"], columns["score_column"]
+        results, local_group_by = data, None
+    else:
+        variable_column = "variable" if variable_column is None else variable_column
+        score_column = "score" if score_column is None else score_column
+        # Stored analysis results live inside a single modality.
+        results, local_group_by = _ranking_source(
+            data, modality, group_by, ranking_key=ranking_key
+        )
 
     # BUILD: long-form frame via the helper
     frame, selected_groups, ranked_by = _build_markers_frame(
@@ -285,7 +344,8 @@ def markers(
     # BUILD: one panel per group
     plots = []
     for group in selected_groups:
-        group_frame = frame.filter(pl.col(group_column) == group)
+        # One comparison has no group, so its label is null.
+        group_frame = frame.filter(pl.col(group_column).eq_missing(pl.lit(group)))
         plot = ggplot(group_frame)
 
         # ADD: optional dashed score-curve path (drawn under the text)
@@ -316,7 +376,9 @@ def markers(
         # the top- and bottom-most labels from being clipped.
         plot += scale_y_continuous(expand=[0.25, 0.0])
         plot += labs(x="ranking", y="score")
-        plot += ggtitle(f"{group} vs. rest")
+        if group is not None:
+            title = group if isinstance(data, pl.DataFrame) else f"{group} vs. rest"
+            plot += ggtitle(title)
         plot += theme(
             plot_title=element_text(size=11, hjust=0.5),
             legend_position="none",

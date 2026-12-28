@@ -7,6 +7,7 @@ import pandas as pd
 import polars as pl
 import pytest
 from anndata import AnnData
+from ggrust import layer_tooltips
 from ggrust.plot.core import PlotSpec
 
 import cellestial as cl
@@ -155,6 +156,24 @@ def test_unknown_tooltip_field_raises_key_not_found(adata):
     frame = pl.DataFrame({"leiden": ["0"]})
     with pytest.raises(KeyNotFoundError, match="Did you mean 'leiden'"):
         _validate_tooltips(["leidn"], frame)
+
+
+def test_computed_tooltip_names_pass_the_check():
+    """Names between double dots pass in every form; typos beside them still raise."""
+    frame = pl.DataFrame({"leiden": ["0"]})
+    _validate_tooltips(["leiden", "..count.."], frame)
+    spec = (
+        layer_tooltips(["leiden", "..count.."])
+        .format("@..density..", ".2f")
+        .line("Cells|@..count..")
+        .line("@{..count..} cells")
+    )
+    _validate_tooltips(spec, frame)
+    with pytest.raises(KeyNotFoundError, match=r"\['leidn'\].*Did you mean 'leiden'"):
+        _validate_tooltips(["leidn", "..count.."], frame)
+    for name in ("count", "..count", "count..", "...."):
+        with pytest.raises(KeyNotFoundError):
+            _validate_tooltips([name], frame)
 
 
 def test_missing_pca_variance_raises_key_not_found(adata):

@@ -1,16 +1,21 @@
 """Tests for cellestial.util.utilities, internal helpers."""
 
+import re
 import warnings
 
 import numpy as np
+import pandas as pd
 import polars as pl
 import pytest
-from ggrust import scale_color_manual
+from anndata import AnnData
+from ggrust import scale_color_manual, theme
 from ggrust.plot.core import FeatureSpec
 
 import cellestial as cl
 from cellestial.util.errors import (
     CellestialWarning,
+    InvalidArgumentError,
+    InvalidArgumentTypeError,
     KeyNotFoundError,
     UnsupportedDataTypeError,
 )
@@ -181,6 +186,72 @@ def test_categorical_scale_warns_when_categories_share_a_color():
     # positions 5 and 95 share a color even though only two are plotted
     with pytest.warns(CellestialWarning, match="2 plotted"):
         _categorical_scale(pl.Series(["5", "95"], dtype=pl.Enum(names)), "color")
+
+
+# ---- category_colors ----
+
+
+def _one_cell_per_group(count: int) -> AnnData:
+    """Return data with `count` groups of one cell each, the cells in group order."""
+    names = [f"group {index}" for index in range(count)]
+    data = AnnData(
+        np.zeros((count, 1), dtype="float32"),
+        obs=pd.DataFrame(
+            {"group": pd.Categorical(names, categories=names)},
+            index=[f"cell {index}" for index in range(count)],
+        ),
+    )
+    data.obsm["X_umap"] = np.column_stack([np.arange(count), np.arange(count)]).astype("float32")
+    return data
+
+
+def _drawn_point_colors(plot) -> list[str]:
+    """Return the colors of the drawn points from left to right, without the legend."""
+    svg = (plot + theme(legend_position="none")).to_svg()
+    points = []
+    for circle in re.findall(r"<circle[^>]*>", svg):
+        x = re.search(r'cx="([^"]+)"', circle)
+        color = re.search(r'fill="(#[0-9a-fA-F]{6})"', circle)
+        points.append((float(x[1]), color[1].lower()))
+    return [color for _, color in sorted(points)]
+
+
+@pytest.mark.parametrize("count", [1, 17, 90])
+def test_category_colors_are_the_colors_of_the_plot(count):
+    data = _one_cell_per_group(count)
+    assert _drawn_point_colors(cl.umap(data, "group", size=3)) == cl.category_colors(count)
+
+
+def test_category_colors_repeat_as_in_the_plot():
+    data = _one_cell_per_group(100)
+    with pytest.warns(CellestialWarning, match="has more categories"):
+        plot = cl.umap(data, "group", size=3)
+    colors = cl.category_colors(100)
+    assert _drawn_point_colors(plot) == colors
+    assert colors[90:] == colors[:10]
+    assert len(set(colors)) == 90
+
+
+def test_category_colors_of_filtered_groups_keep_their_position():
+    data = _one_cell_per_group(100)
+    colors = cl.category_colors(100)
+    kept = cl.umap(data, "group", groups=["group 5", "group 12", "group 97"], size=3)
+    assert _drawn_point_colors(kept) == [colors[5], colors[12], colors[97]]
+
+
+def test_category_colors_validates_the_number():
+    assert cl.category_colors(0) == []
+    assert cl.category_colors(np.int64(2)) == cl.category_colors(2)
+    for wrong in (2.0, "2", True, None, ["a", "b"]):
+        with pytest.raises(InvalidArgumentTypeError, match="`n` must be an integer"):
+            cl.category_colors(wrong)
+    with pytest.raises(InvalidArgumentError, match="received -1"):
+        cl.category_colors(-1)
+
+
+def test_category_colors_returns_a_new_list():
+    cl.category_colors(3).clear()
+    assert len(cl.category_colors(90)) == 90
 
 
 def _rendered_colors(plot) -> set[str]:

@@ -7,6 +7,39 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [1.1.2] - 2026-12-28
+
+Volcano and marker plots from a table of results, dendrograms without scanpy, and
+fixes for gene IDs with colons and histogram tooltips.
+
+### Added
+
+- `category_colors(n)` returns the default colors of `n` groups in the order the plots
+  use them, for a legend or table beside a plot (#92).
+- `volcano`, `volcanos` and `markers` take a polars DataFrame of differential
+  expression results in place of the data, such as the tables of cytoplex or
+  PyDESeq2 (#90). `variable_column`, `logfoldchange_column`, `pvalue_column`,
+  `score_column` and `group_column` (new in `volcano` and `volcanos`) name its
+  columns. `group` can be left out of `volcano` for a table of one comparison.
+
+### Changed
+
+- With `dendrogram=True`, data with more than 50 variables and no PCA is clustered
+  by the mean of all its variables, with a warning. Before, a PCA was computed and
+  stored in the data. Compute a PCA first to cluster by it.
+- The default tooltip of `histogram` and `histograms` also shows the count of a bar.
+
+### Fixed
+
+- `dendrogram=True` no longer needs scanpy, which is not a dependency. The result
+  is the same, except for data without a PCA (see Changed).
+- Gene IDs of an `Atlas` that contain a colon (`GeneID:54094`, `chr1:100-200`)
+  can be plotted, and no longer break the plots that rank genes.
+- Tooltips accept the names a plot computes, such as `..count..`, in every plot
+  that checks its tooltips (#88).
+- `histogram` and `histograms` use the `tooltips` they are given, including
+  `"none"`. The bars always showed the default ones.
+
 ## [1.1.1] - 2026-12-26
 
 Group titles and a cleaner layout for `annotated_heatmap`, fixes for marker genes
