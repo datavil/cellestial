@@ -137,6 +137,20 @@ def _resolve_table_columns(
     return resolved
 
 
+def _check_distinct_columns(columns: dict[str, str]) -> None:
+    """Raise when two parameters name the same column, as one would overwrite the other."""
+    parameters: dict[str, list[str]] = {}
+    for parameter, column in columns.items():
+        parameters.setdefault(column, []).append(f"`{parameter}`")
+    for column, names in parameters.items():
+        if len(names) > 1:
+            msg = (
+                f"The column {column!r} is named by {' and '.join(names)}, but each needs its "
+                "own. Pass another name for one of them, or rename the column of the table."
+            )
+            raise InvalidArgumentError(msg)
+
+
 def _table_groups(table: DataFrame, group_column: str, variable_column: str) -> list[str] | None:
     """
     List the groups of a table of results in order of appearance.
@@ -433,7 +447,8 @@ def _build_volcano_frame(
             _table_numbers(data, pvalue_column, "pvalue_column"),
         )
         # A column of scores or of -log10 p-values would draw a wrong plot without a word.
-        pvalues = frame[pvalue_column].fill_nan(None).drop_nulls()
+        pvalues = frame[pvalue_column].drop_nulls()
+        pvalues = pvalues.filter(pvalues.is_finite())
         if not pvalues.is_between(0, 1).all():
             msg = (
                 f"The column {pvalue_column!r} (`pvalue_column`) of the table must hold p-values "

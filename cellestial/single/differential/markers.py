@@ -27,6 +27,7 @@ from mudata import MuData
 
 from cellestial.single.differential.utilities import (
     _build_markers_frame,
+    _check_distinct_columns,
     _reject_renamed_ranking_key,
     _reject_table_arguments,
     _resolve_table_columns,
@@ -201,7 +202,8 @@ def markers(
         If `groups` is an empty sequence, or a table has no rows or no groups.
     InvalidArgumentError
         If `ncol` is below 1, `groups` is passed for a table without a column of
-        groups, or an argument that chooses a ranking is passed with a table.
+        groups, an argument that chooses a ranking is passed with a table, or two
+        parameters name the same column of a table.
     InvalidArgumentTypeError
         If the scores of a table are not numbers.
     ValueError
@@ -298,6 +300,9 @@ def markers(
                 "variable_column": (variable_column, "name"),
                 "score_column": (score_column, "statistic"),
             },
+        )
+        _check_distinct_columns(
+            {**columns, "rank_column": rank_column, "group_column": group_column}
         )
         variable_column, score_column = columns["variable_column"], columns["score_column"]
         results, local_group_by = data, None

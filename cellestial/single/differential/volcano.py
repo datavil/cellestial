@@ -28,6 +28,7 @@ from cellestial.frames._container import _AtlasContainer
 from cellestial.single.differential.utilities import (
     _GROUP_COLUMN,
     _build_volcano_frame,
+    _check_distinct_columns,
     _reject_renamed_ranking_key,
     _reject_table_arguments,
     _resolve_pvalue_column,
@@ -239,7 +240,8 @@ def volcano(
         `nonsignificant_subsample` is negative, or `min_fraction_expressed` is
         set while feature names are not unique. Also if `group` is omitted for
         anything but a table of one comparison, an argument does not apply to
-        the type of `data`, or p-values of a table are outside [0, 1].
+        the type of `data`, two parameters name the same column of a table, or
+        p-values of a table are outside [0, 1].
     InvalidArgumentTypeError
         If the fold changes or p-values of a table are not numbers.
     EmptySelectionError
@@ -388,6 +390,13 @@ def volcano(
         variable_column = columns["variable_column"]
         logfoldchange_column = columns["logfoldchange_column"]
         pvalue_column = columns["pvalue_column"]
+        _check_distinct_columns(
+            {
+                **columns,
+                "negative_log_pvalue_column": negative_log_pvalue_column,
+                "significance_column": significance_column,
+            }
+        )
     else:
         variable_column = "variable" if variable_column is None else variable_column
         logfoldchange_column = (

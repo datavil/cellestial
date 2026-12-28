@@ -170,6 +170,12 @@ def test_missing_pvalues_are_left_out(comparison):
     assert_frame_equal(cl.retrieve(cl.volcano(comparison.fill_null(np.nan), **PYDESEQ2)), adjusted)
 
 
+@pytest.mark.parametrize("value", [None, np.nan, np.inf])
+def test_a_pvalue_that_is_no_number_is_left_out(table, value):
+    missing = table.with_columns(adjusted_p_value=pl.Series([2e-6, value, 0.3], strict=False))
+    assert cl.retrieve(cl.volcano(missing, "a"))["name"].to_list() == ["G1"]
+
+
 def test_markers_rank_one_comparison_by_score(comparison):
     grid = cl.markers(comparison, variable_column="gene", score_column="stat")
     (frame,) = _plotted_frames(grid)
@@ -295,7 +301,7 @@ def test_tables_of_cytoplex(adata, tmp_path):
             id="volcano-text-pvalues",
         ),
         pytest.param(
-            lambda table: cl.markers(table, score_column="name"),
+            lambda table: cl.markers(table.with_columns(pl.col("statistic").cast(pl.String))),
             InvalidArgumentTypeError,
             ["`score_column`", "String"],
             id="markers-text-scores",
@@ -311,6 +317,26 @@ def test_tables_of_cytoplex(adata, tmp_path):
             InvalidArgumentError,
             ["`ranking_key`"],
             id="markers-arguments-of-a-ranking",
+        ),
+        pytest.param(
+            lambda table: cl.volcano(table, "a", logfoldchange_column="adjusted_p_value"),
+            InvalidArgumentError,
+            ["'adjusted_p_value'", "`logfoldchange_column` and `pvalue_column`"],
+            id="volcano-column-named-twice",
+        ),
+        pytest.param(
+            lambda table: cl.volcano(
+                table.rename({"name": "significance"}), "a", variable_column="significance"
+            ),
+            InvalidArgumentError,
+            ["`variable_column` and `significance_column`"],
+            id="volcano-column-overwritten",
+        ),
+        pytest.param(
+            lambda table: cl.markers(table.rename({"statistic": "rank"}), score_column="rank"),
+            InvalidArgumentError,
+            ["`score_column` and `rank_column`"],
+            id="markers-column-named-twice",
         ),
         pytest.param(
             lambda table: cl.volcano(table.clear(), "a"),
