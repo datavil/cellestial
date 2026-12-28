@@ -1,10 +1,20 @@
 from __future__ import annotations
 
-__lazy_modules__ = ["anndata", "ggrust", "ggrust.plot.core", "numpy"]
+__lazy_modules__ = [
+    "anndata",
+    "ggrust",
+    "ggrust.plot.core",
+    "numpy",
+    "pandas",
+    "scipy.cluster.hierarchy",
+    "scipy.sparse",
+    "scipy.spatial.distance",
+]
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
+import pandas as pd
 import polars as pl
 from anndata import AnnData
 from ggrust import (
@@ -17,12 +27,17 @@ from ggrust import (
     theme,
 )
 from ggrust.plot.core import FeatureSpec
+from scipy.cluster.hierarchy import dendrogram, linkage
+from scipy.sparse import issparse
+from scipy.spatial.distance import squareform
 
 from cellestial.util.errors import (
     DendrogramMismatchError,
+    InvalidArgumentError,
     KeyNotFoundError,
     _unsupported_data_type,
 )
+from cellestial.util.utilities import _warn
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -31,6 +46,92 @@ if TYPE_CHECKING:
 # scaling keeps `dendrogram_size` in the geom units of the former path layer.
 _GEOM_LINE_UNIT = 2.2
 
+# Data with at most this many variables is clustered by them, not by its PCA (as in scanpy).
+_MAX_DIRECT_VARIABLES = 50
+
+
+def _cluster_groups(
+    values: Any, groups: pd.Series, *, group_by: str, representation: str
+) -> dict[str, Any]:
+    """
+    Cluster groups of observations by the correlation of their mean values.
+
+    Parameters
+    ----------
+    values : Any
+        Matrix of observations by features, dense or sparse, in memory or on disk.
+    groups : pd.Series
+        Categorical group of each observation. Missing groups are left out.
+    group_by : str
+        Name of the grouping column.
+    representation : str
+        Name of `values`, recorded in the result.
+
+    Returns
+    -------
+    dict[str, Any]
+        The clustering, in the structure `scanpy.tl.dendrogram` stores.
+
+    Raises
+    ------
+    InvalidArgumentError
+        If fewer than two groups have cells, or a correlation is undefined.
+
+    Notes
+    -----
+    Follows the defaults of `scanpy.tl.dendrogram`: Pearson correlation of the
+    group means and complete linkage on one minus the correlation.
+    """
+    categories = groups.cat.categories
+    codes = groups.cat.codes.to_numpy()
+    n_present = len(np.unique(codes[codes >= 0]))
+    if n_present < 2:
+        msg = (
+            f"A dendrogram needs at least two groups, but `{group_by}` has "
+            f"{n_present} with cells. Set `dendrogram=False`."
+        )
+        raise InvalidArgumentError(msg)
+
+    means = []
+    for code in range(len(categories)):
+        block = values[np.flatnonzero(codes == code)]
+        # In double precision (a single-precision sum drifts over many cells),
+        # and without the missing values.
+        if issparse(block):
+            block = block.tocoo()
+            missing = np.isnan(block.data)
+            sums = np.bincount(
+                block.col, weights=np.where(missing, 0, block.data), minlength=block.shape[1]
+            )
+            n_missing = np.bincount(block.col[missing], minlength=block.shape[1])
+            mean = sums / (block.shape[0] - n_missing)
+        else:
+            mean = np.nanmean(block, axis=0, dtype=np.float64)
+        means.append(np.asarray(mean).ravel())
+
+    correlation = pd.DataFrame(np.array(means).T).corr().clip(-1, 1).to_numpy()
+    if not np.isfinite(correlation).all():
+        msg = (
+            f"Cannot compute a dendrogram for `{group_by}`: the groups are compared by the "
+            f"correlation of their mean values in `{representation}`, which is undefined for a "
+            "group whose means are all equal or missing.\n"
+            "Use data with more variables, precompute the dendrogram, or set `dendrogram=False`."
+        )
+        raise InvalidArgumentError(msg)
+    tree = linkage(squareform(1 - correlation), method="complete")
+    drawing = dendrogram(tree, labels=list(categories), no_plot=True)
+    return {
+        "linkage": tree,
+        "groupby": [group_by],
+        "use_rep": representation,
+        "cor_method": "pearson",
+        "linkage_method": "complete",
+        "categories_ordered": drawing["ivl"],
+        "categories_idx_ordered": drawing["leaves"],
+        "dendrogram_info": drawing,
+        "correlation_matrix": correlation,
+    }
+
 
 def _dendrogram_info(
     data: AnnData,
@@ -38,7 +139,14 @@ def _dendrogram_info(
     *,
     use_key: str | None = None,
 ) -> dict:
-    """Get or compute the scanpy dendrogram of `group_by` stored in `data.uns`."""
+    """
+    Get or compute the dendrogram of `group_by` stored in `data.uns`.
+
+    Notes
+    -----
+    The groups are compared by their mean PCA position, or by the variables
+    themselves when there are at most 50 or no PCA is stored.
+    """
     if not isinstance(data, AnnData):
         raise _unsupported_data_type(data, AnnData)
     key = use_key if use_key is not None else f"dendrogram_{group_by}"
@@ -60,9 +168,28 @@ def _dendrogram_info(
                 f"{unused}.\nRemove the unused categories, or precompute the dendrogram."
             )
             raise DendrogramMismatchError(msg)
-        import scanpy as sc
-
-        sc.tl.dendrogram(data, groupby=group_by, key_added=key)
+        many_variables = data.n_vars > _MAX_DIRECT_VARIABLES
+        if many_variables and "X_pca" in data.obsm:
+            representation, values = "X_pca", np.asarray(data.obsm["X_pca"])
+        elif data.X is None:
+            msg = (
+                f"Cannot compute a dendrogram for `{group_by}`: the data has no expression matrix.\n"
+                "Precompute the dendrogram, or set `dendrogram=False`."
+            )
+            raise KeyNotFoundError(msg)
+        else:
+            representation, values = "X", data.X
+            if many_variables:
+                _warn(
+                    f"The data has no PCA, so the dendrogram of `{group_by}` compares the groups "
+                    f"by all {data.n_vars} variables. Compute a PCA first to compare them by it."
+                )
+        data.uns[key] = _cluster_groups(
+            values,
+            pd.Series(data.obs[group_by], dtype="category"),
+            group_by=group_by,
+            representation=representation,
+        )
     return data.uns[key]
 
 
@@ -75,7 +202,7 @@ def _get_dendrogram_tree(
     """
     Get or compute the dendrogram of `group_by` as a ggrust tree.
 
-    Leaves are labelled by category; the tree's order is scanpy's
+    Leaves are labelled by category; the tree's order is the stored
     `categories_ordered`.
     """
     dendro = _dendrogram_info(data, group_by, use_key=use_key)

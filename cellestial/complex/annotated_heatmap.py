@@ -720,9 +720,11 @@ def annotated_heatmap(
     `guides(y=guide_axis_mark())` (`x` under `transpose`).
 
     When `dendrogram=True` and the requested dendrogram is absent from
-    `data.uns`, plot construction calls `scanpy.tl.dendrogram` and stores the
-    result in `data.uns`. This mutates the input `AnnData`. Precompute the
-    dendrogram under `dendrogram_key` to avoid mutation during plotting.
+    `data.uns`, plot construction computes it and stores the result in
+    `data.uns`. This mutates the input `AnnData`. Precompute the dendrogram
+    under `dendrogram_key` to avoid mutation during plotting. The groups are
+    clustered by their mean PCA position, or by their mean expression when the
+    data has at most 50 variables or no PCA.
 
     Examples
     --------
