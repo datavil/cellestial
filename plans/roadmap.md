@@ -54,12 +54,6 @@ later minor one.
   `position_y` collides with internal columns.
   Done when: columns named like any internal column (`position_*`, `*_center`,
   `*_extent`) draw correctly, or raise a clear error.
-- [ ] [#89](https://github.com/datavil/cellestial/issues/89) ggrust layers need `x` and
-  `y` repeated.
-  **Decide:** whether to put `x` and `y` in the mapping of the plot too. It touches every
-  plot, and the `+` layers of cellestial read the mapping of layer 0.
-  Done when: `umap(...) + geom_density_2d()` and `violin(...) + geom_boxplot()` draw, and
-  the existing `+` layers work as before.
 
 ## 3. Annotated heatmap (1.3.0)
 
@@ -86,3 +80,9 @@ later minor one.
   ([ggrust#7](https://github.com/datavil/ggrust/issues/7)).
   Meanwhile: say in the docstring that the colors should be opaque. This can go into any
   release.
+
+## Will not be done
+
+- [#89](https://github.com/datavil/cellestial/issues/89) ggrust layers need `x` and `y`
+  repeated. Closed as not planned on 2026-12-30. Look the columns up with
+  `cl.get_mapping(plot)` and give them to the layer in `aes()`.
