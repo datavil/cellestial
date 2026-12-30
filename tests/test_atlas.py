@@ -366,14 +366,16 @@ def ranked(adata):
     source = adata.copy()
     source.uns = {}
     source.raw = None
-    sc.tl.rank_genes_groups(source, GROUP, method="t-test", pts=True)
+    sc.tl.rank_genes_groups(source, GROUP, method="wilcoxon", tie_correct=True, pts=True)
     return source
 
 
+# The volcano of one group keeps every point: genes with equal p-values come in another order
+# than scanpy's, so the sample of the non-significant ones would hold other genes.
 RANKED_PLOTS = {
     "markers": lambda data, **by: cl.markers(data, n_genes=8, **by),
     "markers_groups": lambda data, **by: cl.markers(data, groups=["Monocytes", "B Cells"], **by),
-    "volcano": lambda data, **by: cl.volcano(data, "B Cells", **by),
+    "volcano": lambda data, **by: cl.volcano(data, "B Cells", nonsignificant_subsample=None, **by),
     "volcano_fraction": lambda data, **by: cl.volcano(
         data, "B Cells", min_fraction_expressed=0.25, nonsignificant_subsample=None, **by
     ),
@@ -390,7 +392,11 @@ RANKED_PLOTS = {
 
 @pytest.mark.parametrize("name", RANKED_PLOTS)
 def test_ranked_plot_matches_source(atlas, ranked, name):
-    plotted = _plotted_frames(RANKED_PLOTS[name](atlas, group_by=GROUP))
+    options: dict[str, object] = {"group_by": GROUP}
+    if name.startswith("volcano"):
+        # scanpy 1 only has the fold change of the means in log space.
+        options["rank_genes_kwargs"] = {"mean_in_log_space": True}
+    plotted = _plotted_frames(RANKED_PLOTS[name](atlas, **options))
     expected = _plotted_frames(RANKED_PLOTS[name](ranked))
     assert len(plotted) == len(expected) > 0
     # scipy rounds p-values below 1e-307 to zero and cytoplex does not, which moves the
