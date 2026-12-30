@@ -1203,28 +1203,28 @@ tests = ["pytest", "pytest-cov", "pytest-xdist"]
 
 [[package]]
 name = "cytoplex"
-version = "0.2.1"
+version = "0.5.0"
 description = "Lazy, streaming single-cell analysis, written in Rust, used from Python."
 optional = false
 python-versions = ">=3.10"
 groups = ["dev"]
 files = [
-    {file = "cytoplex-0.2.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:4ea3647b5c7fc640c6c13bf7ed9422f6e22996fa9fb3f40ac236be90d86a4ddb"},
-    {file = "cytoplex-0.2.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:0fdc3365b46a58928307d36617a70437e59915772c9543d24aac2dbf91aeca20"},
-    {file = "cytoplex-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:f01a20636d9eb0465e7f0beb94ff6b90ac61718f01aab95cb02826d7b50e6707"},
-    {file = "cytoplex-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a4625516ec0978d59a6b4729d5215f139cc8eb0ba228e84669e20d35d2b04c3d"},
-    {file = "cytoplex-0.2.1-cp310-abi3-win_amd64.whl", hash = "sha256:cb857e6bef453174e8cfea23b21f81e19fee2a92b8832b94a89400ab4a3f4df0"},
-    {file = "cytoplex-0.2.1-cp310-abi3-win_arm64.whl", hash = "sha256:e632decda8a0d909b75c3d881465be5dfd100ead7750ffdb658d800e8200ed77"},
-    {file = "cytoplex-0.2.1.tar.gz", hash = "sha256:14e737b18670c19c96e366f27c580d9731386d9329174e7c24320fd036454b5b"},
+    {file = "cytoplex-0.5.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:b49d25f129a2ec98db8953f7ec9b7d86c4e822275b17195986f13719cda3c04e"},
+    {file = "cytoplex-0.5.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:e07b523ebe915dbdf88bfe2d83ce6e5d41beb59115ab2c03c1b6b307c304adeb"},
+    {file = "cytoplex-0.5.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:021a85e89c83dc795f03ea3fdc5daeb7a3f158669be2aa0434b653c805d39361"},
+    {file = "cytoplex-0.5.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:5aa451c865672b06618fb89ce53797009b81b1a01b2e5adb535859dcb9ccca02"},
+    {file = "cytoplex-0.5.0-cp310-abi3-win_amd64.whl", hash = "sha256:041ee14014d84413547db3c32e39dc34e6b9f59fcd31adb698c90866035eda06"},
+    {file = "cytoplex-0.5.0-cp310-abi3-win_arm64.whl", hash = "sha256:d08373731fb43774745fcce37533f337df73a7d40931c28e5a01fc84371fd62f"},
+    {file = "cytoplex-0.5.0.tar.gz", hash = "sha256:b9ebe61d7115df27a8bf8c2c012fb8e5e10d11202c6cffb82f1fa09d7be441c6"},
 ]
 
 [package.dependencies]
-numpy = ">=2.2"
-polars = ">=1.34"
-scipy = ">=1.15"
+numpy = ">=1.23.2"
+polars = ">=1.30"
+scipy = ">=1.9.2"
 
 [package.extras]
-plot = ["anndata (>=0.12.19) ; python_full_version >= \"3.11.0\"", "cellestial (>=1.0.1) ; python_full_version >= \"3.11.0\""]
+plot = ["anndata (>=0.12.19) ; python_full_version >= \"3.11.0\"", "cellestial (>=1.1.1) ; python_full_version >= \"3.11.0\""]
 
 [[package]]
 name = "dask"
@@ -8337,4 +8337,4 @@ spatial = ["spatialdata", "spatialdata"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "cfdee3fbe0dc16e98b70dfe6d7c2041577106f416f040515ce3503e215307abe"
+content-hash = "7412e49b1f6193acd40cd5afde06a3255d21091a1ef47fc6dda412ba2e1f5331"

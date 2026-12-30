@@ -7,6 +7,17 @@ Entries for 0.58.2 and earlier were reconstructed from the commit history after
 the fact, so they summarize each release in a line or two rather than list every
 change. Versions absent from the list were never released.
 
+## [Unreleased]
+
+### Changed
+
+- The plots that rank the genes of an `Atlas` themselves (`markers`, `volcano`,
+  `volcanos`, and those with `markers=True`) follow the defaults of the installed
+  cytoplex. Since cytoplex 0.5.0 these are the Wilcoxon test with tie correction, and
+  fold changes of the means outside log space, so genes and fold changes can differ
+  from those with cytoplex 0.4.0. For the earlier ones in `volcano` and `volcanos`,
+  pass `rank_genes_kwargs={"method": "t-test", "mean_in_log_space": True}` (#97).
+
 ## [1.1.2] - 2026-12-28
 
 Volcano and marker plots from a table of results, dendrograms without scanpy, and

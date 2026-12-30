@@ -24,6 +24,8 @@ later minor one.
 
 ## 1. Small fixes (1.1.3)
 
+- [x] [#97](https://github.com/datavil/cellestial/issues/97) Tests of an `Atlas` expect
+  the ranking defaults of cytoplex before 0.5.0.
 - [ ] [#93](https://github.com/datavil/cellestial/issues/93) `volcano(group_by=...)`
   needs scanpy, which is not a dependency.
   **Decide:** a clear error only (recommended), or also a `cellestial[ranking]` extra.
